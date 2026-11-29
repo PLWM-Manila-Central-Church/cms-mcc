@@ -2,6 +2,7 @@
 
 const { CellGroup, Event, EventCategory } = require("../models");
 const { Op } = require("sequelize");
+const { getPublicMedia } = require("../services/public-media.service");
 
 // ── Public Stats (no auth — used by the public landing page) ─
 exports.getPublicStats = async (req, res, next) => {
@@ -34,6 +35,15 @@ exports.getPublicStats = async (req, res, next) => {
         upcomingEvents,
       },
     });
+  } catch (err) {
+    next(err);
+  }
+};
+
+exports.getPublicMedia = async (req, res, next) => {
+  try {
+    const data = await getPublicMedia();
+    res.set("Cache-Control", "no-store").json({ success: true, data });
   } catch (err) {
     next(err);
   }

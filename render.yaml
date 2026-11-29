@@ -42,6 +42,8 @@ services:
         value: https://cms-mcc.vercel.app
       - key: ALLOWED_ORIGIN
         value: https://cms-mcc.vercel.app
+      - key: YOUTUBE_DATA_API_KEY
+        sync: false
       - key: BREVO_API_KEY
         sync: false
       - key: SMTP_FROM
