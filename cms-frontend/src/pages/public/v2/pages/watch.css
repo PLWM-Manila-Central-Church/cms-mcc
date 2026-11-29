@@ -1,0 +1,255 @@
+.v2-root .v2-watch-wrap {
+  inline-size: min(1200px, calc(100% - 2 * var(--v2-gutter)));
+}
+
+.v2-root .v2-watch-hero {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-items: center;
+  min-block-size: clamp(315px, 31vw, 430px);
+  overflow: hidden;
+  background: var(--v2-navy);
+}
+
+.v2-root .v2-watch-hero-photo,
+.v2-root .v2-watch-hero::after {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+
+.v2-root .v2-watch-hero-photo img {
+  inline-size: 100%;
+  block-size: 100%;
+  object-fit: cover;
+  object-position: center 48%;
+}
+
+.v2-root .v2-watch-hero::after {
+  content: '';
+  background: linear-gradient(100deg, #071d33f5 1%, #0c2744e8 33%, #0c274460 70%, #0c27441a);
+}
+
+.v2-root .v2-watch-hero-copy { padding-block: clamp(32px, 6vw, 76px); }
+.v2-root .v2-watch-hero-copy h1 { font-size: clamp(3.15rem, 7.2vw, 6rem); }
+
+.v2-root .v2-watch-hero-copy p {
+  max-inline-size: 38ch;
+  margin-block: 10px 22px;
+  color: var(--v2-on-dark);
+  font-size: clamp(1rem, 1.6vw, 1.17rem);
+}
+
+.v2-root .v2-watch-hero-copy button { gap: .65em; }
+.v2-root .v2-watch-hero-copy button span { font-size: .82em; }
+
+@supports (animation-timeline: scroll()) {
+  @media (min-width: 1000px) and (prefers-reduced-motion: no-preference) {
+    .v2-root .v2-watch-hero-photo { inset-block: -18px; }
+
+    .v2-root .v2-watch-hero-photo img {
+      animation: v2-watch-photo-drift linear both;
+      animation-timeline: scroll(root block);
+      animation-range: 0px 450px;
+    }
+  }
+}
+
+@keyframes v2-watch-photo-drift {
+  from { transform: translateY(0); }
+  to { transform: translateY(16px); }
+}
+
+.v2-root .v2-watch-jump {
+  background: #eaf5fc;
+  border-block-end: 1px solid var(--v2-line);
+}
+
+.v2-root .v2-watch-jump ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px clamp(18px, 4vw, 42px);
+  list-style: none;
+  padding-block: 8px;
+  padding-inline-start: 0;
+}
+
+.v2-root .v2-watch-jump a {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  min-block-size: 44px;
+  font-size: .91rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.v2-root .v2-watch-jump a:hover { text-decoration: underline; }
+
+.v2-root .v2-watch-channel + .v2-watch-channel {
+  background: var(--v2-off);
+  border-block-start: 1px solid var(--v2-line);
+}
+
+.v2-root .v2-watch-channel-header {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-block-size: 176px;
+  overflow: hidden;
+  border: 1px solid #ccdfed;
+  border-radius: var(--v2-radius);
+  background: #eaf4fb;
+}
+
+.v2-root .v2-watch-channel-copy {
+  inline-size: 59%;
+  padding: clamp(16px, 3vw, 34px);
+}
+
+.v2-root .v2-watch-channel-copy h2 { font-size: clamp(1.52rem, 3vw, 2.45rem); }
+
+.v2-root .v2-watch-handle {
+  margin-block: 5px 4px;
+  color: var(--v2-sub);
+  font-size: .85rem;
+  overflow-wrap: anywhere;
+}
+
+.v2-root .v2-watch-channel-photo {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  inline-size: 41%;
+  block-size: 100%;
+  object-fit: cover;
+  object-position: center 49%;
+  border-inline-start: 1px solid #ccdfed;
+}
+
+.v2-root .v2-watch-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(13px, 2vw, 23px);
+  list-style: none;
+  padding: 0;
+  margin-block-start: clamp(15px, 2.4vw, 27px);
+}
+
+.v2-root .v2-watch-card { min-inline-size: 0; }
+.v2-root .v2-watch-card[id] { scroll-margin-block-start: calc(var(--v2-header-height) + 20px); }
+.v2-root .v2-watch-card h3 { block-size: 100%; }
+
+.v2-root .v2-watch-card-button {
+  display: flex;
+  flex-direction: column;
+  inline-size: 100%;
+  block-size: 100%;
+  padding: 0;
+  border: 1px solid var(--v2-line);
+  border-radius: var(--v2-radius);
+  background: var(--v2-white);
+  text-align: start;
+}
+
+.v2-root .v2-watch-card-button:hover { border-color: #7eaccf; }
+.v2-root .v2-watch-card-button:hover .v2-watch-card-title { text-decoration: underline; }
+
+.v2-root .v2-watch-cover {
+  position: relative;
+  display: block;
+  inline-size: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-start-start-radius: calc(var(--v2-radius) - 1px);
+  border-start-end-radius: calc(var(--v2-radius) - 1px);
+  background: #e0eef9;
+}
+
+.v2-root .v2-watch-cover-brand,
+.v2-root .v2-watch-cover img {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.v2-root .v2-watch-cover-brand {
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  color: var(--v2-blue);
+  text-align: center;
+}
+
+.v2-root .v2-watch-cover img { object-fit: cover; }
+
+.v2-root .v2-watch-card-play,
+.v2-root .v2-watch-video-count {
+  position: absolute;
+  inset-block-end: 8px;
+  display: grid;
+  place-items: center;
+  color: var(--v2-white);
+  background: #0b2745ed;
+  font-family: Inter, system-ui, sans-serif;
+  font-size: .73rem;
+  font-weight: 650;
+}
+
+.v2-root .v2-watch-card-play {
+  inset-inline-start: 8px;
+  inline-size: 30px;
+  block-size: 30px;
+  padding-inline-start: 2px;
+  border-radius: 50%;
+}
+
+.v2-root .v2-watch-video-count {
+  inset-inline-end: 8px;
+  min-block-size: 24px;
+  padding: 3px 7px;
+  border-radius: 4px;
+  line-height: 1.18;
+}
+
+.v2-root .v2-watch-card-title {
+  padding: 10px clamp(9px, 1.4vw, 15px) 13px;
+  font-size: clamp(.92rem, 1.4vw, 1.08rem);
+  line-height: 1.32;
+  overflow-wrap: anywhere;
+}
+
+.v2-root .v2-watch-show-more { margin-block-start: 20px; }
+
+@media (min-width: 380px) {
+  .v2-root .v2-watch-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (min-width: 680px) {
+  .v2-root .v2-watch-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (min-width: 1040px) {
+  .v2-root .v2-watch-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
+@media (max-width: 620px) {
+  .v2-root .v2-watch-hero::after {
+    background: linear-gradient(90deg, #071d33ec, #0c2744a8 84%, #0c274466);
+  }
+
+  .v2-root .v2-watch-hero-photo img { object-position: 61% center; }
+  .v2-root .v2-watch-channel-header { display: block; }
+  .v2-root .v2-watch-channel-copy { inline-size: 100%; }
+
+  .v2-root .v2-watch-channel-photo {
+    position: static;
+    inline-size: 100%;
+    block-size: clamp(105px, 25vw, 145px);
+    border-inline-start: 0;
+    border-block-start: 1px solid #ccdfed;
+  }
+}

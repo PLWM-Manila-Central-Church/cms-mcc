@@ -21,6 +21,7 @@
   "scripts": {
     "start": "vite",
     "build": "vite build",
+    "build:public": "vite build --mode public --config vite.public.config.mjs",
     "preview": "vite preview",
     "test": "vitest run",
     "test:e2e:qr": "node scripts/qr-attendance-browser-e2e.mjs",

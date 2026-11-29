@@ -1,0 +1,339 @@
+[
+  {
+    "id": "construction",
+    "title": "EXT Building Construction",
+    "year": 2023,
+    "photos": [
+      {
+        "file": "20231204-104014-1200.webp",
+        "width": 1200,
+        "height": 900,
+        "bytes": 54788
+      },
+      {
+        "file": "20231204-104611-1200.webp",
+        "width": 1200,
+        "height": 900,
+        "bytes": 62036
+      },
+      {
+        "file": "20231204-104643-1200.webp",
+        "width": 1200,
+        "height": 900,
+        "bytes": 55924
+      },
+      {
+        "file": "20231204-113558-1200.webp",
+        "width": 1200,
+        "height": 900,
+        "bytes": 52356
+      },
+      {
+        "file": "20231204-145534-1200.webp",
+        "width": 1200,
+        "height": 900,
+        "bytes": 43226
+      },
+      {
+        "file": "20231204-145615-1200.webp",
+        "width": 1200,
+        "height": 900,
+        "bytes": 43348
+      },
+      {
+        "file": "20231205-102347-1200.webp",
+        "width": 1200,
+        "height": 900,
+        "bytes": 92272
+      },
+      {
+        "file": "20231205-102423-1200.webp",
+        "width": 1200,
+        "height": 900,
+        "bytes": 103906
+      },
+      {
+        "file": "20231205-102556-1200.webp",
+        "width": 1200,
+        "height": 900,
+        "bytes": 59208
+      },
+      {
+        "file": "20231205-102728-1200.webp",
+        "width": 1200,
+        "height": 900,
+        "bytes": 66944
+      },
+      {
+        "file": "20231205-102808-1200.webp",
+        "width": 1200,
+        "height": 900,
+        "bytes": 45426
+      },
+      {
+        "file": "20231205-102828-1200.webp",
+        "width": 1200,
+        "height": 900,
+        "bytes": 69392
+      },
+      {
+        "file": "20231205-102900-1200.webp",
+        "width": 1200,
+        "height": 900,
+        "bytes": 65858
+      },
+      {
+        "file": "20231205-102954-1200.webp",
+        "width": 1200,
+        "height": 900,
+        "bytes": 85872
+      },
+      {
+        "file": "20231205-103055-1200.webp",
+        "width": 1200,
+        "height": 900,
+        "bytes": 83430
+      },
+      {
+        "file": "20231205-111806-1200.webp",
+        "width": 1200,
+        "height": 900,
+        "bytes": 38632
+      },
+      {
+        "file": "20231205-143615-1200.webp",
+        "width": 1200,
+        "height": 900,
+        "bytes": 49636
+      },
+      {
+        "file": "inbound1318127907888051823-1200.webp",
+        "width": 1200,
+        "height": 900,
+        "bytes": 57838
+      },
+      {
+        "file": "inbound137116800600383060-1200.webp",
+        "width": 1200,
+        "height": 900,
+        "bytes": 18520
+      },
+      {
+        "file": "inbound1702983808426137367-1200.webp",
+        "width": 1200,
+        "height": 900,
+        "bytes": 69304
+      },
+      {
+        "file": "inbound2030189697567261718-1200.webp",
+        "width": 1200,
+        "height": 900,
+        "bytes": 81770
+      },
+      {
+        "file": "inbound2101693676874099992-1200.webp",
+        "width": 1200,
+        "height": 900,
+        "bytes": 70056
+      },
+      {
+        "file": "inbound293205435402223125-1200.webp",
+        "width": 1200,
+        "height": 900,
+        "bytes": 52550
+      },
+      {
+        "file": "inbound299071822424736217-1200.webp",
+        "width": 1200,
+        "height": 900,
+        "bytes": 85352
+      },
+      {
+        "file": "inbound3119810484044560379-1200.webp",
+        "width": 1200,
+        "height": 900,
+        "bytes": 61460
+      },
+      {
+        "file": "inbound3169226237615936211-1200.webp",
+        "width": 1200,
+        "height": 900,
+        "bytes": 85352
+      },
+      {
+        "file": "inbound3389591762467614758-1200.webp",
+        "width": 1200,
+        "height": 900,
+        "bytes": 64230
+      },
+      {
+        "file": "inbound3485182352671940151-1200.webp",
+        "width": 1200,
+        "height": 900,
+        "bytes": 64274
+      },
+      {
+        "file": "inbound3512306887087918165-1200.webp",
+        "width": 1200,
+        "height": 900,
+        "bytes": 41958
+      },
+      {
+        "file": "inbound3533607191070759979-1200.webp",
+        "width": 1200,
+        "height": 900,
+        "bytes": 75956
+      },
+      {
+        "file": "inbound3927106080721283842-1200.webp",
+        "width": 1200,
+        "height": 900,
+        "bytes": 55702
+      },
+      {
+        "file": "inbound4070382772677004958-1200.webp",
+        "width": 1200,
+        "height": 900,
+        "bytes": 65618
+      },
+      {
+        "file": "inbound477951149304075368-1200.webp",
+        "width": 1200,
+        "height": 900,
+        "bytes": 37056
+      },
+      {
+        "file": "inbound4913090204626291884-1200.webp",
+        "width": 1200,
+        "height": 900,
+        "bytes": 26312
+      },
+      {
+        "file": "inbound4991173100422425478-1200.webp",
+        "width": 1200,
+        "height": 900,
+        "bytes": 65886
+      },
+      {
+        "file": "inbound5029192576256995230-1200.webp",
+        "width": 1200,
+        "height": 900,
+        "bytes": 56556
+      },
+      {
+        "file": "inbound5145760922574489485-1200.webp",
+        "width": 1200,
+        "height": 900,
+        "bytes": 40822
+      },
+      {
+        "file": "inbound5227726622335144750-1200.webp",
+        "width": 1200,
+        "height": 900,
+        "bytes": 26312
+      },
+      {
+        "file": "inbound5501235024957290204-1200.webp",
+        "width": 1200,
+        "height": 900,
+        "bytes": 42982
+      },
+      {
+        "file": "inbound5591610494976339593-1200.webp",
+        "width": 1200,
+        "height": 900,
+        "bytes": 50736
+      },
+      {
+        "file": "inbound6123796280778897518-1200.webp",
+        "width": 1200,
+        "height": 900,
+        "bytes": 65542
+      },
+      {
+        "file": "inbound6532931179333818416-1200.webp",
+        "width": 1200,
+        "height": 900,
+        "bytes": 112508
+      },
+      {
+        "file": "inbound6561913324204052031-1200.webp",
+        "width": 1200,
+        "height": 900,
+        "bytes": 76724
+      },
+      {
+        "file": "inbound6577787848287541383-1200.webp",
+        "width": 1200,
+        "height": 900,
+        "bytes": 33890
+      },
+      {
+        "file": "inbound6922661424888498946-1200.webp",
+        "width": 1200,
+        "height": 900,
+        "bytes": 25802
+      },
+      {
+        "file": "inbound7075237232670454772-1200.webp",
+        "width": 1200,
+        "height": 900,
+        "bytes": 70296
+      },
+      {
+        "file": "inbound708687905778053921-1200.webp",
+        "width": 1200,
+        "height": 900,
+        "bytes": 33156
+      },
+      {
+        "file": "inbound7160202072345830470-1200.webp",
+        "width": 1200,
+        "height": 900,
+        "bytes": 70602
+      },
+      {
+        "file": "inbound7260272420793302221-1200.webp",
+        "width": 1200,
+        "height": 900,
+        "bytes": 85786
+      },
+      {
+        "file": "inbound7744335864193374052-1200.webp",
+        "width": 1200,
+        "height": 900,
+        "bytes": 68738
+      },
+      {
+        "file": "inbound8020120403283628203-1200.webp",
+        "width": 1200,
+        "height": 900,
+        "bytes": 37540
+      },
+      {
+        "file": "inbound8263795492266359307-1200.webp",
+        "width": 1200,
+        "height": 900,
+        "bytes": 78232
+      },
+      {
+        "file": "inbound8824205691060788942-1200.webp",
+        "width": 1200,
+        "height": 900,
+        "bytes": 29168
+      },
+      {
+        "file": "inbound8871448333678692666-1200.webp",
+        "width": 1200,
+        "height": 900,
+        "bytes": 65162
+      },
+      {
+        "file": "inbound952995389736505544-1200.webp",
+        "width": 1200,
+        "height": 900,
+        "bytes": 38260
+      }
+    ]
+  }
+]

@@ -1,0 +1,154 @@
+.v2-root {
+  --v2-section: clamp(30px, 4.5vw, 64px);
+}
+
+.v2-root .v2-page-hero {
+  padding-block: clamp(23px, 3.8vw, 49px);
+  background: #eef6fc;
+}
+
+.v2-root .v2-page-hero-deck {
+  font-size: clamp(1rem, 1.55vw, 1.15rem);
+  line-height: 1.5;
+}
+
+.v2-root .v2-page-hero--photo .v2-page-hero-inner {
+  inline-size: min(1264px, calc(100% - 2 * var(--v2-gutter)));
+  display: grid;
+  grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr);
+  align-items: center;
+  gap: clamp(24px, 4.2vw, 55px);
+}
+
+.v2-root .v2-page-hero--photo .v2-page-hero-copy { padding-inline-start: clamp(0px, (100vw - 1300px) / 2, 72px); }
+.v2-root .v2-page-hero--photo .v2-lead { margin-block-start: 12px; }
+.v2-root .v2-page-hero--photo .v2-page-hero-deck { font-weight: 600; }
+
+.v2-root .v2-page-hero-photo {
+  overflow: hidden;
+  aspect-ratio: 1.55;
+  border-radius: var(--v2-radius);
+  background: #d7e7f3;
+  box-shadow: 0 8px 28px #163f6020;
+}
+
+.v2-root .v2-page-hero-photo img { inline-size: 100%; block-size: 100%; object-fit: cover; }
+
+.v2-root .v2-page-hero--navy {
+  background: radial-gradient(ellipse at 100% 0%, #204e76, var(--v2-navy) 65%);
+  border-block-end-color: #34546f;
+}
+
+.v2-root .v2-page-hero--navy :is(.v2-page-hero-deck, .v2-lead, .v2-statband-label) { color: var(--v2-on-dark); }
+.v2-root .v2-page-hero--navy .v2-statband { border-color: #c9e2f448; }
+.v2-root .v2-page-hero--navy .v2-statband-value { color: #b2e3ff; }
+.v2-root .v2-page-hero--navy .v2-page-hero-photo {
+  background: #0a213a;
+  box-shadow: 0 16px 48px #05182b70;
+}
+
+.v2-root .v2-dark .v2-btn--photo {
+  color: var(--v2-navy);
+  background: #d6edfc;
+  border-color: #d6edfc;
+}
+.v2-root .v2-dark .v2-btn--photo:hover { background: #fff; border-color: #fff; }
+
+.v2-root .v2-seminar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.v2-root .v2-seminar-content {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+  align-items: start;
+  gap: clamp(22px, 4vw, 56px);
+}
+
+.v2-root .v2-seminar-content .v2-proofs {
+  border-inline-start: 2px solid #afd3ed;
+  padding-inline-start: 16px;
+}
+.v2-root .v2-vsession-title { color: var(--v2-navy); }
+.v2-root .v2-vsession-n { font-variant-numeric: lining-nums tabular-nums; }
+
+.v2-root .v2-sermon-index { align-items: stretch; }
+.v2-root .v2-sermon-lead {
+  display: grid;
+  justify-items: start;
+  align-content: center;
+  padding: clamp(22px, 4vw, 40px);
+  background: linear-gradient(128deg, var(--v2-navy) 30%, #194e7a);
+  border-color: #2b5277;
+}
+.v2-root .v2-sermon-lead p { color: var(--v2-on-dark); }
+.v2-root .v2-sermon-cover { inline-size: 100%; margin-block: 12px; }
+.v2-root .v2-sermon-index .v2-index-list { align-self: center; }
+.v2-root .v2-sermon-index .v2-index-row { padding-block: 18px; }
+
+.v2-root .v2-video-series { align-items: start; }
+.v2-root .v2-series-list { padding: clamp(12px, 2vw, 18px); border-radius: var(--v2-radius); background: var(--v2-off); }
+.v2-root .v2-series-list button { min-block-size: 44px; }
+.v2-root .v2-series-list button:hover { background: #e8f2fa; }
+.v2-root .v2-series-list button[aria-current] { background: #dceefb; }
+
+@media (min-width: 1000px) and (min-height: 660px) {
+  .v2-root .v2-series-player {
+    position: sticky;
+    inset-block-start: calc(var(--v2-header-height) + 18px);
+  }
+}
+
+.v2-root .v2-facts {
+  background: #eef6fc;
+  border-inline-start: 3px solid #9dc9ea;
+}
+
+@media (min-width: 821px) {
+  .v2-root .v2-contents {
+    max-block-size: calc(100dvh - var(--v2-header-height) - 55px);
+    overflow: auto;
+    padding: 9px 13px;
+    background: var(--v2-off);
+    border-radius: 0 var(--v2-radius) var(--v2-radius) 0;
+    border-inline-start: 2px solid #afd3ed;
+  }
+}
+
+.v2-root .v2-ci { max-inline-size: 970px; }
+.v2-root .v2-ci-marks-preview { gap: clamp(12px, 3vw, 26px); margin-block-end: 26px; }
+.v2-root .v2-ci-marks-preview figure {
+  place-items: center;
+  min-inline-size: 0;
+  min-block-size: clamp(110px, 12vw, 160px);
+  padding: clamp(18px, 4vw, 39px);
+}
+.v2-root .v2-ci-marks-preview img { max-inline-size: 335px; }
+
+.v2-root .v2-mission-regions .v2-regions {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  column-gap: clamp(14px, 3vw, 30px);
+  margin-block-end: clamp(22px, 4vw, 38px);
+}
+.v2-root .v2-mission-regions .v2-regions li { align-content: start; }
+.v2-root .v2-mission-regions .v2-region-places { font-size: .91rem; }
+.v2-root .v2-mission-regions .v2-mission-vision { margin-block-end: 0; }
+
+.v2-root .v2-directory-section { padding-block-start: clamp(16px, 2.4vw, 28px); }
+.v2-root .v2-directory-section .v2-directory { margin-block-start: 0; }
+.v2-root .v2-directory-section .v2-directory-panel { padding-block-start: 14px; }
+.v2-root .v2-directory-tabs button { display: inline-flex; align-items: center; gap: 7px; padding-inline: .6rem; }
+.v2-root .v2-directory-tab-count { font-size: .8rem; font-variant-numeric: tabular-nums; opacity: .86; }
+
+.v2-root .v2-footer-inner .v2-footer-brand { inline-size: min(100%, 245px); }
+
+@media (max-width: 760px) {
+  .v2-root .v2-page-hero--photo .v2-page-hero-inner,
+  .v2-root .v2-seminar-content { grid-template-columns: minmax(0, 1fr); }
+  .v2-root .v2-page-hero-photo { aspect-ratio: 1.6; }
+  .v2-root .v2-page-hero--photo .v2-page-hero-copy { padding-inline-start: 0; }
+  .v2-root .v2-page-hero--photo .v2-cta-row { margin-block-start: 16px; }
+  .v2-root .v2-mission-regions .v2-regions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
