@@ -207,7 +207,8 @@ const createAndOpenSession = async (page, targetType, targetId, title, sessionKe
   await page.getByText('Create attendance session', { exact: true }).click();
   await page.getByLabel('Session title').fill(title);
   await page.getByLabel('Session key').fill(sessionKey);
-  await page.getByLabel('Activity starts').fill(localDateTime(-30 * 60_000));
+  const activityStart = localDateTime(-30 * 60_000);
+  await page.getByLabel('Activity starts').fill(activityStart);
   await page.getByLabel('Activity ends').fill(localDateTime(90 * 60_000));
   await page.getByLabel('Check-in opens').fill(localDateTime(-10 * 60_000));
   await page.getByLabel('Check-in closes').fill(localDateTime(45 * 60_000));
@@ -224,14 +225,14 @@ const createAndOpenSession = async (page, targetType, targetId, title, sessionKe
   assert.ok(Number.isSafeInteger(sessionId) && sessionId > 0, `No ${targetType} session was selected after creation`);
   await page.getByRole('button', { name: 'Open Check-in', exact: true }).click();
   await page.getByText('Attendance session opened.', { exact: true }).waitFor({ state: 'visible', timeout: 30_000 });
-  await page.waitForFunction((id) => {
-    const select = document.querySelector('#qr-session-select');
-    const option = [...(select?.options || [])].find((item) => item.value === String(id));
-    return option?.textContent?.includes('open · Check-in open · Activity starts');
-  }, sessionId, { timeout: 30_000 });
-  const selectedOptionText = await sessionSelect.locator('option:checked').textContent();
-  assert.match(selectedOptionText || '', /open · Check-in open · Activity starts/,
-    `An open session should show its effective check-in window and activity start in the session picker. Got: ${selectedOptionText}`);
+  const expectedStart = await page.evaluate((start) => new Date(start).toLocaleString('en-PH', {
+    dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Manila',
+  }), activityStart);
+  const openOption = sessionSelect.locator('option:checked').filter({ hasText: 'open · Check-in open' });
+  await openOption.waitFor({ state: 'attached', timeout: 30_000 });
+  const selectedOptionText = await openOption.textContent();
+  assert.ok(selectedOptionText?.includes(title) && selectedOptionText.includes(expectedStart),
+    'The selected open session should show its title and Manila start time. Got: ' + selectedOptionText);
   return sessionId;
 };
 
