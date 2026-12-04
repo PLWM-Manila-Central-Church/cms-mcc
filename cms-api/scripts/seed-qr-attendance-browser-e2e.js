@@ -41,12 +41,12 @@ const run = async () => {
   const memberA = await Member.create({ first_name: "CI Member", last_name: `Direct-${suffix}`, status: "Active", cell_group_id: cell.id, group_id: group.id });
   const memberB = await Member.create({ first_name: "CI Member", last_name: `Cell-${suffix}`, status: "Active", cell_group_id: cell.id, group_id: group.id });
   const memberC = await Member.create({ first_name: "CI Member", last_name: `Group-${suffix}`, status: "Active", cell_group_id: outsideCell.id, group_id: group.id });
-  const memberD = await Member.create({ first_name: "CI Member", last_name: `Unified-${suffix}`, status: "Active", cell_group_id: cell.id, group_id: group.id });
+  const memberD = await Member.create({ first_name: "CI Member", last_name: `Unified-${suffix}`, status: "Active", cell_group_id: outsideCell.id, group_id: group.id });
   const leaderMember = await Member.create({
     first_name: "CI Leader",
     last_name: `Unified-${suffix}`,
     status: "Active",
-    cell_group_id: cell.id,
+    cell_group_id: outsideCell.id,
     group_id: group.id,
   });
 
@@ -109,7 +109,8 @@ const run = async () => {
     unifiedLeader,
     pastor,
     finance,
-    leaderScopes: { cellGroupId: cell.id, groupId: group.id },
+    // The legacy cell leader already holds the first cell group.
+    leaderScopes: { cellGroupId: outsideCell.id, groupId: group.id },
     previousQrAttendanceSetting: qrSetting ? { value: qrSetting.value, updated_by: qrSetting.updated_by } : null,
     createdIds: {
       cellGroupIds: [cell.id, outsideCell.id],

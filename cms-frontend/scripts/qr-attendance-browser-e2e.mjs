@@ -109,7 +109,9 @@ const createUnifiedLeaderFromAdmin = async (page, fixture) => {
   }, { timeout: 30_000 });
   await page.getByRole('button', { name: 'Create User', exact: true }).click();
   const response = await responsePromise;
-  assert.equal(response.status(), 201, 'Admin UI should create a unified Leader with both assignments');
+  const body = await response.json().catch(() => null);
+  const errorCode = body?.error?.code || 'no error code';
+  assert.equal(response.status(), 201, 'Admin UI should create a unified Leader with both assignments (' + errorCode + ')');
   await page.waitForURL((url) => url.pathname === '/users', { timeout: 30_000 });
 };
 
