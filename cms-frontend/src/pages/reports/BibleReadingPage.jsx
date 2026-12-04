@@ -39,8 +39,9 @@ export default function BibleReadingPage() {
   const authState = useAuth();
   const canManageVerses = !authState || authState.user?.roleName === 'Registration Team';
   const [month, setMonth] = useState(currentMonth);
-  const [summary, setSummary] = useState(null);
-  const [verses, setVerses] = useState([]);
+  const [monthlyProgress, setMonthlyProgress] = useState(null);
+  const [monthlyVerses, setMonthlyVerses] = useState(null);
+  const [verseRevision, setVerseRevision] = useState(0);
   const [groups, setGroups] = useState([]);
   const [cellGroups, setCellGroups] = useState([]);
   const [search, setSearch] = useState('');
@@ -49,16 +50,21 @@ export default function BibleReadingPage() {
   const [sortBy, setSortBy] = useState('active');
   const [showAll, setShowAll] = useState(false);
   const [error, setError] = useState('');
+  const [filterError, setFilterError] = useState('');
   const summaryRequest = useRef(0);
+  const verseRequest = useRef(0);
   const [saving, setSaving] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
-  const [updatedAt, setUpdatedAt] = useState(null);
   const [form, setForm] = useState({ group_id: '', sunday_date: '', reference: '', verse_text: '' });
+  const monthProgress = monthlyProgress?.month === month ? monthlyProgress : null;
+  const monthVerses = monthlyVerses?.month === month ? monthlyVerses : null;
+  const summary = monthProgress?.data;
+  const verses = monthVerses?.data;
+  const updatedAt = monthProgress?.updatedAt;
 
   const load = useCallback(async () => {
     const requestId = ++summaryRequest.current;
     setRefreshing(true);
-    setError('');
     try {
       const summaryResponse = await axiosInstance.get('/bible-reading/summary', { params: {
         month,
@@ -67,19 +73,25 @@ export default function BibleReadingPage() {
         ...(cellGroupId ? { cell_group_id: cellGroupId } : {}),
       } });
       if (requestId === summaryRequest.current) {
-        setSummary(summaryResponse.data.data);
-        setUpdatedAt(new Date());
+        setMonthlyProgress({ month, data: summaryResponse.data.data, updatedAt: new Date() });
       }
     } catch (requestError) {
       if (requestId === summaryRequest.current) {
-        setError(requestError.response?.data?.message || 'The reading monitor could not be loaded.');
+        setMonthlyProgress((previous) => ({
+          ...(previous?.month === month ? previous : {}),
+          month,
+          error: requestError.response?.data?.message || 'Member progress could not be loaded.',
+        }));
       }
     } finally {
       if (requestId === summaryRequest.current) setRefreshing(false);
     }
   }, [month, search, groupId, cellGroupId]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    load();
+    return () => { summaryRequest.current++; };
+  }, [load]);
 
   useEffect(() => {
     const refreshWhenVisible = () => {
@@ -93,22 +105,37 @@ export default function BibleReadingPage() {
     };
   }, [load]);
 
-  const loadSupporting = useCallback(async () => {
+  const loadVerses = useCallback(async () => {
+    const requestId = ++verseRequest.current;
     try {
-      const [versesResponse, groupsResponse, cellGroupsResponse] = await Promise.all([
-        axiosInstance.get('/bible-reading/verses', { params: { month } }),
-        axiosInstance.get('/members/dropdowns/groups'),
-        axiosInstance.get('/members/dropdowns/cell-groups'),
-      ]);
-      setVerses(versesResponse.data.data);
-      setGroups(groupsResponse.data.data || []);
-      setCellGroups(cellGroupsResponse.data.data || []);
+      const response = await axiosInstance.get('/bible-reading/verses', { params: { month } });
+      if (requestId === verseRequest.current) setMonthlyVerses({ month, data: response.data.data });
     } catch (requestError) {
-      setError(requestError.response?.data?.message || 'The reading monitor filters could not be loaded.');
+      if (requestId === verseRequest.current) {
+        setMonthlyVerses({ month, error: requestError.response?.data?.message || 'Memory verses could not be loaded.' });
+      }
     }
   }, [month]);
 
-  useEffect(() => { loadSupporting(); }, [loadSupporting]);
+  const loadFilters = useCallback(async () => {
+    try {
+      const [groupsResponse, cellGroupsResponse] = await Promise.all([
+        axiosInstance.get('/members/dropdowns/groups'),
+        axiosInstance.get('/members/dropdowns/cell-groups'),
+      ]);
+      setGroups(groupsResponse.data.data || []);
+      setCellGroups(cellGroupsResponse.data.data || []);
+      setFilterError('');
+    } catch (requestError) {
+      setFilterError(requestError.response?.data?.message || 'The reading monitor filters could not be loaded.');
+    }
+  }, []);
+
+  useEffect(() => {
+    loadVerses();
+    return () => { verseRequest.current++; };
+  }, [loadVerses, verseRevision]);
+  useEffect(() => { loadFilters(); }, [loadFilters]);
 
   const progressRows = useMemo(() => {
     const rows = [...(summary?.members || [])];
@@ -154,7 +181,7 @@ export default function BibleReadingPage() {
     try {
       await axiosInstance.post('/bible-reading/verses', form);
       setForm({ group_id: '', sunday_date: '', reference: '', verse_text: '' });
-      await Promise.all([load(), loadSupporting()]);
+      setVerseRevision((revision) => revision + 1);
     } catch (requestError) {
       setError(requestError.response?.data?.message || 'The memory verse could not be saved.');
     } finally { setSaving(false); }
@@ -165,7 +192,7 @@ export default function BibleReadingPage() {
     setError('');
     try {
       await axiosInstance.delete(`/bible-reading/verses/${id}`);
-      await Promise.all([load(), loadSupporting()]);
+      setVerseRevision((revision) => revision + 1);
     } catch (requestError) {
       setError(requestError.response?.data?.message || 'The memory verse could not be removed.');
     }
@@ -180,11 +207,15 @@ export default function BibleReadingPage() {
           {updatedAt && <p style={S.sub}>Updated {updatedAt.toLocaleTimeString('en-PH', { hour: 'numeric', minute: '2-digit' })} · refreshes every 30 seconds</p>}
         </div>
         <div style={{ ...S.controls, flexWrap: 'wrap' }}>
-          <button type="button" style={S.button} onClick={load} disabled={refreshing}>
+          <button type="button" style={S.button} onClick={() => {
+            load();
+            setVerseRevision((revision) => revision + 1);
+            if (filterError) loadFilters();
+          }} disabled={refreshing}>
             {refreshing ? 'Refreshing…' : 'Refresh'}
           </button>
-          <button type="button" style={S.button} onClick={() => exportCsv('xlsx')}>Download Excel</button>
-          <button type="button" style={S.button} onClick={() => exportCsv('csv')}>Download CSV</button>
+          <button type="button" style={S.button} onClick={() => exportCsv('xlsx')} disabled={!summary || !verses}>Download Excel</button>
+          <button type="button" style={S.button} onClick={() => exportCsv('csv')} disabled={!summary || !verses}>Download CSV</button>
           <button type="button" style={S.button} onClick={() => setMonth((value) => {
             const [year, monthNumber] = value.split('-').map(Number);
             const date = new Date(Date.UTC(year, monthNumber - 2, 1));
@@ -201,14 +232,16 @@ export default function BibleReadingPage() {
 
       {error && <div role="alert" style={S.error}>{error}</div>}
 
-      <section style={S.panel} aria-label="Member progress">
+      <section style={S.panel} aria-label="Member progress" aria-busy={refreshing}>
         <h2 style={S.panelTitle}>Member progress</h2>
+        {monthProgress?.error && <p role="alert" style={S.error}>{monthProgress.error}</p>}
+        {filterError && <p role="alert" style={S.error}>{filterError}</p>}
         {summary && (
           <p style={{ ...S.sub, marginBottom: 10 }}>
             {filteredFinished} of {progressRows.length} members finished in this view · target {summary.target} days
           </p>
         )}
-        {!summary ? <p style={S.empty}>Loading…</p> : summary.target === 0 ? (
+        {!summary ? !monthProgress?.error && <p style={S.empty}>Loading member progress…</p> : summary.target === 0 ? (
           <p style={S.empty}>The reading plan for this month has not been published yet.</p>
         ) : (
           <>
@@ -284,7 +317,10 @@ export default function BibleReadingPage() {
 
       <section style={S.panel} aria-label="Memory verses">
         <h2 style={S.panelTitle}>Memory verses</h2>
-        {verses.length === 0 ? <p style={S.empty}>No verse assigned for this month yet.</p> : (
+        {monthVerses?.error && <p role="alert" style={S.error}>{monthVerses.error}</p>}
+        {!verses ? !monthVerses?.error && <p style={S.empty}>Loading memory verses…</p> : verses.length === 0 ? (
+          <p style={S.empty}>No verse assigned for this month yet.</p>
+        ) : (
           <ul style={{ listStyle: 'none', margin: '0 0 14px', padding: 0 }}>
             {verses.map((verse) => (
               <li key={verse.id} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) auto', gap: 10, padding: '8px 0', borderBottom: '1px solid #f1f5f9' }}>
