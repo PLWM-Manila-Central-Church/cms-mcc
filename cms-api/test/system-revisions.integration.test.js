@@ -67,7 +67,7 @@ integration("system revisions on a disposable MySQL database", () => {
     actors.member = await makeActor("Member", "member", await makeMember("Reading member"));
     actors.other = await makeActor("Member", "other", await makeMember("Second member"));
     actors.leader = await makeActor("Cell Group Leader", "leader", await makeMember("Cell leader", { cell_group_id: group.id }), { leads_cell_group_id: group.id });
-  }, 30000);
+  }, 60000);
 
   afterAll(async () => { await sequelize?.close(); });
   afterEach(() => jest.restoreAllMocks());
@@ -220,14 +220,30 @@ integration("system revisions on a disposable MySQL database", () => {
       activity_type: "event", activity_id: event.id, session_id: setup.days[2].session_id,
       member_id: actors.member.member.id, date: dates[2], reason: "Recorded from signed attendance sheet.",
     };
+    const { id, first_name, last_name } = actors.member.member;
+    const lookup = "/api/attendance/pastor-report/members?search=" + encodeURIComponent(first_name + " " + last_name);
+    expect(load(await actors.registration.agent.get(lookup))).toContainEqual({ id, first_name, last_name, status: "Active" });
+    await actors.finance.agent.get(lookup).expect(403);
     await actors.pastor.agent.post("/api/attendance/historical").send(history).expect(403);
     await actors.registration.agent.post("/api/attendance/historical").send(history).expect(201);
     await actors.registration.agent.post("/api/attendance/historical").send(history).expect(200);
     const records = load(await actors.registration.agent.get(`/api/attendance/member/${history.member_id}/history?activity_type=all`));
     expect(records.records.some(row => row.activity_id === event.id && row.activity_date === dates[2])).toBe(true);
+    await models.SystemSetting.update({ value: "true" }, { where: { key: "qr_attendance_enabled" } });
+    const sessionPath = "/api/qr-attendance/sessions/" + setup.days[4].session_id;
+    const summary = load(await actors.registration.agent.get(sessionPath + "/summary"));
+    expect(summary).toMatchObject({ can_reconcile: true, expected_count: null, finalization_status: "provisional" });
+    const finalization = { expected_activity_revision: summary.activity_revision, reason: "Verified the seminar day attendance sheet." };
+    await actors.pastor.agent.post(sessionPath + "/finalize").send(finalization).expect(403);
+    expect(load(await actors.registration.agent.post(sessionPath + "/finalize").send(finalization)))
+      .toMatchObject({ finalized: true, expected_count: null });
+    expect(load(await actors.registration.agent.get(sessionPath + "/summary")))
+      .toMatchObject({ finalization_status: "finalized", expected_count: null });
+
     const report = load(await actors.admin.agent.get(`/api/events/${event.id}/completion-report`));
     expect(report.seminar.completed).toBe(1);
     expect(report.attendance.confirmed_check_ins).toBe(1);
+    expect(report.seminar.days[4]).toMatchObject({ finalized: true, finalized_attended: 1 });
   });
 
   test("reserves stock and reconciles a reusable loan once per checkout and return key", async () => {

@@ -88,7 +88,8 @@ export default function SearchableMemberPicker({
       .filter((member) => !excluded.has(Number(member.id)))
       .filter((member) => {
         if (!needle) return true;
-        const haystack = [displayMemberName(member), member.email, member.phone, member.barcode]
+        const givenNameFirst = [member.first_name?.trim(), member.last_name?.trim()].filter(Boolean).join(' ');
+        const haystack = [displayMemberName(member), givenNameFirst, member.email, member.phone, member.barcode]
           .filter(Boolean).join(' ').toLocaleLowerCase();
         return haystack.includes(needle);
       })

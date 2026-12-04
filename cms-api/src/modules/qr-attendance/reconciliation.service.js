@@ -4,6 +4,13 @@ const AppError = require("../../helpers/AppError");
 const { getQrSchemaReadiness } = require("./featureSettings");
 const { writeQrAudit } = require("./audit");
 const { QrAttendanceSession, sequelize } = require("./models");
+const { SeminarDay } = require("../../models/SeminarAttendance.model");
+
+const isSeminarSession = async (session, transaction) => Boolean(session.event_id && await SeminarDay.findOne({
+  where: { session_id: session.id, event_id: session.event_id },
+  attributes: ["id"],
+  transaction,
+}));
 
 const invalidateSessionFinalization = async (
   sessionId,
@@ -74,4 +81,4 @@ const invalidateServiceFinalization = async (
   return invalidateSessionFinalization(session.id, { transaction, actorId, reason, notifyOutreach });
 };
 
-module.exports = { invalidateServiceFinalization, invalidateSessionFinalization };
+module.exports = { invalidateServiceFinalization, invalidateSessionFinalization, isSeminarSession };

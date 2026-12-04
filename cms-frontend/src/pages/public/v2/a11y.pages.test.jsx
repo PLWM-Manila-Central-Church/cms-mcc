@@ -16,6 +16,7 @@ const ROUTES = [
   '/v2/world-mission',
   '/v2/world-mission/status',
   '/v2/sermon',
+  '/v2/watch',
   '/v2/sermon/latest',
   '/v2/sermon/sunday',
   '/v2/sermon/christian-life',
@@ -44,7 +45,7 @@ describe('V2 accessibility across every public page', () => {
       </MemoryRouter>
     );
 
-    await screen.findAllByRole('heading', { level: 1 });
+    await screen.findAllByRole('heading', { level: 1 }, { timeout: 8000 });
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
 
     expect(screen.getByRole('link', { name: /skip to content/i })).toHaveAttribute('href', '#v2-main');

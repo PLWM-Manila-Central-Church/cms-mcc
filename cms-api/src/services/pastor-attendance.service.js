@@ -3,6 +3,7 @@
 const { Op } = require("sequelize");
 const AppError = require("../helpers/AppError");
 const { isGlobalMemberReader } = require("../helpers/scopedLeader.helper");
+const memberNameSearch = require("../helpers/memberNameSearch.helper");
 const sequelize = require("../config/db");
 const { CellGroup, Event, EventRegistration, Group, Member, Service, ServiceResponse } = require("../models");
 const { getQrSchemaReadiness } = require("../modules/qr-attendance/featureSettings");
@@ -100,10 +101,7 @@ const searchPastorMembers = async ({ search, limit = 10 } = {}, user = {}) => {
   const members = await Member.findAll({
     where: {
       is_deleted: 0,
-      [Op.or]: [
-        { first_name: { [Op.like]: pattern } },
-        { last_name: { [Op.like]: pattern } },
-      ],
+      [Op.or]: memberNameSearch(pattern),
     },
     attributes: ["id", "first_name", "last_name", "status"],
     order: [["last_name", "ASC"], ["first_name", "ASC"], ["id", "ASC"]],

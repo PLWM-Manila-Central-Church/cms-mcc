@@ -61,6 +61,25 @@ The browser evidence is under `output/qa/revisions`. `event-report.csv`, `event-
 
 The candidate was tested from the working tree based on `ee6209b`. Existing thesis rehearsal edits were preserved. TiDB Cloud, deployed revision checks on Render and Vercel, and production mail and private storage acceptance remain pending. The local run used synthetic accounts, disabled live SMS, and simulated activation email.
 
+## Combined candidate acceptance · December 5, 2026
+
+The acceptance candidate combines the 23 revisions with the V2 church pages and Watch routes from main revision `ff966ff`. The thesis rehearsal uses its separate checkout.
+
+| Verification | Isolated QA result |
+| --- | --- |
+| API regressions | 503 Jest checks and seven standalone finance validator checks passed. |
+| Database-backed workflows | 20 QR tests and seven system revision cases passed on MySQL 8.4.11. |
+| Frontend regressions | 470 Vitest checks passed. Both the CMS and standalone public builds succeeded. |
+| Chromium | Five core journeys and five expanded journeys passed across the test roles. The event form footer was verified at 390 and 768 px. The seminar picker and private proof workflow were retested after the layout and date changes. |
+
+- Fresh MySQL 8.4.11 installation applied 132 migrations. The upgrade from the November baseline applied eight migrations and preserved the eight existing member, account, attendance, event, giving, Bible Reading, inventory, and approval fixtures. A second migration run found the upgraded schema current.
+- The original browser run covers public content publication, event draft visibility, the Finance Approvals workflow and matching report exports, an event-linked inventory rejection, and shared Bible Reading progress. The expanded run exercises the historical attendance form, emailed account activation, leader assignment and transfer, five-day seminar attendance and finalization, mixed inventory returns, annual Bible Reading proof review, and the V2 public routes in both frontend builds.
+- Acceptance fixed the full-name search in the member pickers, linked the past-attendance form to the attendance staff lookup, corrected completed-reading evidence uploads, and made newcomer-only seminar days eligible for reconciliation. The event form keeps its actions visible while scrolling. The attendance session picker uses each session's Manila date. The tests cover Registration, System Admin, Finance, Pastor, Member, an assigned leader, and public visitors.
+- Evidence and synthetic output are in `output/qa/revisions/final-acceptance`. Activation email uses a local outbox, reading proof uses local file storage, and live SMS is disabled in QA.
+- Cloud acceptance remains open. The TiDB console shows the `mcc-local-dev` branch is active. The local connection needs authorized network access and the scoped SQL credential for `qr_attendance_qa`. Live provider checks and Render and Vercel acceptance for this candidate are pending.
+
+Run `node scripts/system-revisions-acceptance-e2e.mjs` from `cms-frontend` with the isolated QR browser fixture, `QR_E2E_BASE_URL`, a built loopback V2 server in `MCC_ACCEPTANCE_PUBLIC_URL`, and the local activation outbox file in `MCC_ACCEPTANCE_MAILBOX`. The script supports the individual journeys `activation`, `seminar`, `inventory`, `evidence`, and `publicRoutes` as command arguments. Use a disposable database with untouched historical years for the reading plan fixture.
+
 ## Manuscript figures
 
 ### System context and architecture

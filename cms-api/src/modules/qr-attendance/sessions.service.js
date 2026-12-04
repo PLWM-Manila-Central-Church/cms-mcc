@@ -11,6 +11,7 @@ const {
   sequelize,
 } = require("./models");
 const { writeQrAudit } = require("./audit");
+const { isSeminarSession } = require("./reconciliation.service");
 const { isEventPublished } = require("../../helpers/eventVisibility.helper");
 
 const MAX_ROSTER_ADD = 200;
@@ -314,7 +315,9 @@ const finalizeSession = async (sessionId, { expected_activity_revision: expected
     if (session.status !== "closed") {
       throw AppError.conflict("SESSION_NOT_CLOSED", "Close the attendance session before finalizing its expected roster");
     }
-    if (session.expected_basis === "none") {
+    const hasMemberRoster = session.expected_basis !== "none";
+    const seminarDay = !hasMemberRoster && await isSeminarSession(session, transaction);
+    if (!hasMemberRoster && !seminarDay) {
       throw AppError.conflict("EXPECTED_BASIS_REQUIRED", "This session has no expected roster to reconcile");
     }
 
@@ -343,12 +346,12 @@ const finalizeSession = async (sessionId, { expected_activity_revision: expected
       );
     }
 
-    const expectedCount = await AttendanceExpectedMember.count({
+    const expectedCount = hasMemberRoster ? await AttendanceExpectedMember.count({
       where: { session_id: session.id },
       distinct: true,
       col: "member_id",
       transaction,
-    });
+    }) : null;
     const table = session.service_id ? "attendances" : "event_attendances";
     const attendanceJoin = session.service_id
       ? "a.service_id = :targetId AND a.check_in_method <> 'pre-reg'"
@@ -357,7 +360,7 @@ const finalizeSession = async (sessionId, { expected_activity_revision: expected
       sessionId: Number(session.id),
       targetId: Number(session.service_id || session.id),
     };
-    const countRows = await sequelize.query(`
+    const countRows = hasMemberRoster ? await sequelize.query(`
       SELECT COUNT(DISTINCT expected.member_id) AS confirmed_expected_count
       FROM attendance_expected_members expected
       JOIN ${table} a
@@ -369,10 +372,14 @@ const finalizeSession = async (sessionId, { expected_activity_revision: expected
       replacements: attendanceReplacements,
       type: sequelize.QueryTypes.SELECT,
       transaction,
-    });
-    const confirmedExpectedCount = Number(countRows[0]?.confirmed_expected_count || 0);
-    const annotations = await require("../outreach/attendanceAnnotations").exceptionCounts(session);
-    const finalAbsentCount = Math.max(0, Number(expectedCount) - confirmedExpectedCount - annotations.excused - annotations.pending);
+    }) : [];
+    const confirmedExpectedCount = hasMemberRoster ? Number(countRows[0]?.confirmed_expected_count || 0) : null;
+    const annotations = hasMemberRoster
+      ? await require("../outreach/attendanceAnnotations").exceptionCounts(session)
+      : { excused: 0, pending: 0 };
+    const finalAbsentCount = hasMemberRoster
+      ? Math.max(0, Number(expectedCount) - confirmedExpectedCount - annotations.excused - annotations.pending)
+      : null;
     const finalizedAt = new Date();
 
     await session.update({
@@ -380,7 +387,7 @@ const finalizeSession = async (sessionId, { expected_activity_revision: expected
       finalized_by: user.userId,
       finalized_revision: activityRevision,
     }, { transaction });
-    require("../outreach/hooks").afterSessionChange(session.id, transaction);
+    if (hasMemberRoster) require("../outreach/hooks").afterSessionChange(session.id, transaction);
     await writeQrAudit({
       actorId: user.userId,
       action: "QR_SESSION_FINALIZED",
@@ -388,8 +395,9 @@ const finalizeSession = async (sessionId, { expected_activity_revision: expected
       recordId: session.id,
       newValues: {
         session_id: Number(session.id),
-        expected_count: Number(expectedCount),
+        expected_count: expectedCount,
         confirmed_expected_count: confirmedExpectedCount,
+        seminar_day: seminarDay,
         final_absent_count: finalAbsentCount,
         activity_revision: activityRevision,
         reason: reason.trim(),
@@ -403,7 +411,7 @@ const finalizeSession = async (sessionId, { expected_activity_revision: expected
       already_finalized: false,
       finalized_at: finalizedAt,
       finalized_revision: activityRevision,
-      expected_count: Number(expectedCount),
+      expected_count: expectedCount,
       confirmed_expected_count: confirmedExpectedCount,
       final_absent_count: finalAbsentCount,
       excused_count: annotations.excused,

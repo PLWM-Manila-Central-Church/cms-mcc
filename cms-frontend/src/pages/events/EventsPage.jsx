@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import { useState, useEffect, useCallback, useId, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axiosInstance from '../../api/axiosInstance';
 import { useAuth } from '../../context/AuthContext';
@@ -44,6 +44,7 @@ const blankForm = () => ({
 
 export default function EventsPage() {
   const navigate = useNavigate();
+  const eventFormId = useId();
   const { hasPermission, user } = useAuth();
   const { confirm } = useConfirmation();
   const canCreate = hasPermission('events', 'create');
@@ -528,9 +529,15 @@ export default function EventsPage() {
         title={editEvent ? 'Edit Event' : 'Create New Event'}
         subtitle={editEvent ? 'Review details, schedule, and registration.' : 'Save a private draft. Publish it when it’s ready for members.'}
         maxWidth={720}
+        footer={<>
+          <button type="button" onClick={() => { setShowForm(false); resetForm(); }} className="mcc-btn-secondary">Cancel</button>
+          <button type="submit" form={eventFormId} disabled={saving} className="mcc-btn-primary" style={{ opacity: saving ? 0.7 : 1 }}>
+            {saving ? 'Saving...' : editEvent ? 'Save changes' : 'Save private draft'}
+          </button>
+        </>}
       >
         {formError && <div style={s.errorBox} role="alert">{formError}</div>}
-        <form onSubmit={handleSubmit} style={s.form}>
+        <form id={eventFormId} onSubmit={handleSubmit} style={s.form}>
           <fieldset style={s.fieldset}>
             <legend style={s.legend}>Details</legend>
             <div style={s.formRow}>
@@ -594,12 +601,6 @@ export default function EventsPage() {
             </div>
           </fieldset>
 
-          <div style={s.formActions}>
-            <button type="button" onClick={() => { setShowForm(false); resetForm(); }} className="mcc-btn-secondary">Cancel</button>
-            <button type="submit" disabled={saving} className="mcc-btn-primary" style={{ opacity: saving ? 0.7 : 1 }}>
-              {saving ? 'Saving...' : editEvent ? 'Save changes' : 'Save private draft'}
-            </button>
-          </div>
         </form>
       </ModalDialog>
     </div>
@@ -661,5 +662,4 @@ const s = {
   label:         { fontSize: 12.5, fontWeight: 600, color: '#374151' },
   input:         { padding: '8px 11px', fontSize: 13.5, border: '1px solid #cbd5e1', borderRadius: 8, outline: 'none', width: '100%', boxSizing: 'border-box' },
   select:        { padding: '8px 11px', fontSize: 13.5, border: '1px solid #cbd5e1', borderRadius: 8, outline: 'none', background: '#fff' },
-  formActions:   { display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 4 },
 };

@@ -9,6 +9,7 @@ const auditLog = require("../helpers/auditLog.helper");
 const logger   = require("../helpers/logger");
 const AppError = require("../helpers/AppError");
 const { claimMemberLink } = require("../helpers/resolveAccountMember");
+const memberNameSearch = require("../helpers/memberNameSearch.helper");
 const {
   applyMemberScope,
   ensureMemberInScope,
@@ -179,8 +180,7 @@ exports.listMemberOptions = async ({ search = "", limit = 50, status } = {}, use
   if (q) {
     const like = `%${q}%`;
     where[Op.or] = [
-      { first_name: { [Op.like]: like } },
-      { last_name: { [Op.like]: like } },
+      ...memberNameSearch(like),
       { email: { [Op.like]: like } },
       { barcode: { [Op.like]: like } },
     ];

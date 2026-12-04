@@ -96,12 +96,18 @@ try {
   const description = `Bring your Bible and meet in the main hall. Reference ${shortId}.`;
   await eventForm.getByLabel(/^title/i).fill(title);
   await eventForm.getByLabel(/^description/i).fill(description);
-  await eventForm.getByLabel(/^start date/i).fill(today(14));
-  await eventForm.getByLabel(/^end date/i).fill(today(15));
+  await eventForm.getByLabel(/^start date/i).fill(today(1));
+  await eventForm.getByLabel(/^end date/i).fill(today(2));
   await eventForm.getByLabel(/^start time/i).fill('09:00');
   await eventForm.getByLabel(/^end time/i).fill('11:00');
-  await capture(admin, 'event-form', 768);
-  await eventForm.getByRole('button', { name: 'Save private draft' }).click();
+  const saveDraft = eventForm.getByRole('button', { name: 'Save private draft' });
+  for (const width of [390, 768]) {
+    await capture(admin, 'event-form', width);
+    const dialogBounds = await eventForm.boundingBox();
+    const submitBounds = await saveDraft.boundingBox();
+    assert.ok(dialogBounds && submitBounds && submitBounds.y + submitBounds.height <= dialogBounds.y + dialogBounds.height);
+  }
+  await saveDraft.click();
   await eventForm.waitFor({ state: 'hidden' });
   const events = await call(admin, 'GET', `/events?search=${encodeURIComponent(title)}`);
   const event = events.events.find(row => row.title === title);
@@ -110,11 +116,12 @@ try {
   const row = admin.getByRole('row').filter({ hasText: title });
   await row.getByRole('button', { name: /publish/i }).click();
   const confirmation = admin.getByRole('alertdialog');
+  const published = admin.waitForResponse(response => response.request().method() === 'POST'
+    && new URL(response.url()).pathname === '/api/events/' + event.id + '/publish');
   await confirmation.getByRole('button', { name: /publish/i }).click();
-  await admin.waitForFunction(async ({ eventId }) => {
-    const response = await fetch(`/api/events/${eventId}`);
-    return response.ok && (await response.json()).data.lifecycle_status === 'published';
-  }, { eventId: event.id });
+  const response = await published;
+  assert.equal(response.status(), 200);
+  assert.equal((await response.json()).data.lifecycle_status, 'published');
   assert.ok((await call(member, 'GET', '/member-portal/events')).some(row => row.id === event.id));
   await go(publicPage, '/');
   const eventDetails = publicPage.locator(`summary[aria-label="Event details for ${title}"]`);

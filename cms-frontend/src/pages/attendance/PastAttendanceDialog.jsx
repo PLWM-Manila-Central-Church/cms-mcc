@@ -30,9 +30,8 @@ export default function PastAttendanceDialog({ onClose, onSaved }) {
 
   const searchMembers = useCallback(async (search) => {
     if (search.length < 2) return [];
-    const response = await axiosInstance.get('/members', { params: { search, limit: 8 } });
-    const data = response.data.data;
-    return data.members || data.rows || (Array.isArray(data) ? data : []);
+    const response = await axiosInstance.get('/attendance/pastor-report/members', { params: { search, limit: 8 } });
+    return response.data.data || [];
   }, []);
 
   const submit = async (event) => {

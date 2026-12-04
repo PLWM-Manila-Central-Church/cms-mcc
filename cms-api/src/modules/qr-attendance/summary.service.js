@@ -12,6 +12,7 @@ const {
   QrServiceAttendance,
 } = require("./models");
 const { getMemberScopeWhere, getScope } = require("../../helpers/scopedLeader.helper");
+const { isSeminarSession } = require("./reconciliation.service");
 
 const scopeAssignments = (scope = {}) => (scope.assignments || [])
   .filter((assignment) => assignment.id && ["cell_group", "group"].includes(assignment.type));
@@ -170,6 +171,7 @@ const getSessionSummary = async (sessionId, user) => {
   const finalAbsent = expected === null || !isFinalized
     ? null
     : Math.max(0, Number(expected) - checkedExpected - annotations.excused - annotations.pending);
+  const canReconcile = expected !== null || await isSeminarSession(session);
   const registrationMemberWhere = scope ? { member_id: { [Op.in]: scopeMemberIds || [] } } : {};
 
   const registrationCount = session.event_id
@@ -192,7 +194,8 @@ const getSessionSummary = async (sessionId, user) => {
     final_absent_count: finalAbsent,
     excused_count: annotations.excused,
     pending_review_count: annotations.pending,
-    finalization_status: expected === null ? "unavailable" : isFinalized ? "finalized" : closedForAbsences ? "provisional" : "open",
+    can_reconcile: canReconcile,
+    finalization_status: !canReconcile ? "unavailable" : isFinalized ? "finalized" : closedForAbsences ? "provisional" : "open",
     finalized_at: isFinalized ? session.finalized_at : null,
     finalized_by: isFinalized ? session.finalized_by : null,
     activity_revision: Number(session.activity_revision || 1),

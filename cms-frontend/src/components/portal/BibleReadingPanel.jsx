@@ -85,7 +85,9 @@ export default function BibleReadingPanel({ c, f, labels = {}, showToast, initia
     form.append('evidence', evidence);
     setProofBusy(true);
     try {
-      const response = await axiosInstance.post(`/member-portal/bible-reading/proofs/${year}`, form);
+      const response = await axiosInstance.post(`/member-portal/bible-reading/proofs/${year}`, form, {
+        headers: { 'Content-Type': 'multipart/form-data' },
+      });
       setData((current) => current?.year === year ? { ...current, proof: response.data.data } : current);
       setEvidence(null);
     } catch (requestError) {

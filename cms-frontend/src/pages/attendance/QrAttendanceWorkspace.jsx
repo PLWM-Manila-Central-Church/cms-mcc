@@ -643,7 +643,17 @@ export default function QrAttendanceWorkspace({ targetType: targetTypeProp, targ
               if (!nextId) loadSessionData('');
             }}>
               <option value="">Select a session</option>
-              {sessions.map((row) => <option key={row.id} value={row.id}>{row.event_id ? 'Event' : 'Service'}: {row.event?.title || row.service?.title || row.target?.title || `Activity #${row.event_id || row.service_id}`} · {(row.event?.start_date || row.service?.service_date) && `${new Date((row.event?.start_date || row.service?.service_date).slice(0, 10) + 'T12:00:00').toLocaleDateString('en-PH', { dateStyle: 'medium' })} · `}{row.title} · {row.status}{row.status === 'open' ? ` · Check-in ${getCheckInWindowState(row, currentTime)}` : ''} · Activity starts {new Date(row.starts_at).toLocaleString('en-PH', { dateStyle: 'medium', timeStyle: 'short', timeZone: row.time_zone || 'Asia/Manila' })}</option>)}
+              {sessions.map((row) => {
+                const activityTitle = row.event?.title || row.service?.title || row.target?.title || `Activity #${row.event_id || row.service_id}`;
+                const starts = new Date(row.starts_at).toLocaleString('en-PH', {
+                  dateStyle: 'medium', timeStyle: 'short', timeZone: row.time_zone || 'Asia/Manila',
+                });
+                const checkIn = getCheckInWindowState(row, currentTime);
+                return <option key={row.id} value={row.id}>
+                  {row.event_id ? 'Event' : 'Service'}: {activityTitle} · {starts} · {row.title} · {row.status}
+                  {checkIn && ' · Check-in ' + checkIn}
+                </option>;
+              })}
             </select>
           </label>
           {canConfigure && targetType && targetId && <span className="qr-state-pill">Session setup</span>}
@@ -730,7 +740,8 @@ export default function QrAttendanceWorkspace({ targetType: targetTypeProp, targ
             </div>
           </div>}
 
-          {canFinalize && session.status === 'closed' && summary?.expected_count !== null && summary?.finalization_status !== 'finalized' && (
+          {canFinalize && session.status === 'closed' && summary
+            && (summary.can_reconcile ?? (summary.expected_count !== null)) && summary.finalization_status !== 'finalized' && (
             <form className="qr-section" onSubmit={finalizeAttendance}>
               <div className="qr-muted-box">
                 Finalize only after every saved draft and submitted batch is resolved. Any later attendance correction reopens reconciliation.
