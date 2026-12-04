@@ -4,9 +4,13 @@ import { useAuth } from '../context/AuthContext';
 import { ConfirmationProvider } from '../context/ConfirmationContext';
 import ProtectedRoute from './ProtectedRoute';
 import MainLayout from '../components/layout/MainLayout';
+import { WebsiteContentProvider } from '../pages/public/websiteContent';
+import { hasMemberPortal } from '../utils/roleAccess';
 
 // Load route screens on demand so public, member, and CMS routes do not share one oversized entry chunk.
 const LoginPage = lazy(() => import('../pages/auth/LoginPage'));
+const ActivateMemberPage = lazy(() => import('../pages/auth/ActivateMemberPage'));
+const WebsiteContentPage = lazy(() => import('../pages/settings/WebsiteContentPage'));
 const ForceChangePassword = lazy(() => import('../pages/auth/ForceChangePassword'));
 const ForgotPasswordPage = lazy(() => import('../pages/auth/ForgotPasswordPage'));
 const ResetPasswordPage = lazy(() => import('../pages/auth/ResetPasswordPage'));
@@ -88,13 +92,12 @@ const UnauthorizedPage = () => {
   </main>;
 };
 
-// Members can ONLY access /portal — redirect everyone else away from it
 const PortalRoute = ({ children }) => {
   const { user, loading } = useAuth();
   const location = useLocation();
   if (loading) return null;
   if (!user) return <Navigate to="/login" replace />;
-  if (user.roleName !== 'Member') return <Navigate to="/dashboard" replace />;
+  if (!hasMemberPortal(user)) return <Navigate to="/dashboard" replace />;
   if (user.forcePasswordChange && location.pathname !== '/force-change-password') {
     return <Navigate to="/force-change-password" replace />;
   }
@@ -122,7 +125,21 @@ const AppRoutes = () => {
     <Suspense fallback={<div style={{ minHeight: 160, padding: 32, color: '#64748b' }}>Loading page…</div>}>
     <Routes>
       {/* ── Public Church Website (no auth) ── */}
-      <Route path="/"                         element={<HomePage />} />
+      <Route element={<WebsiteContentProvider />}>
+        <Route path="/"                         element={<HomePage />} />
+        <Route path="/bible-seminar"            element={<BibleSeminarPage />} />
+        <Route path="/bible-seminar/adults"     element={<BibleSeminarAdultsPage />} />
+        <Route path="/sermon"                   element={<SermonPage />} />
+        <Route path="/sermon/latest"            element={<LatestSermonPage />} />
+        <Route path="/sermon/sunday"            element={<SundaySermonPage />} />
+        <Route path="/sermon/christian-life"    element={<ChristianLifePage />} />
+        <Route path="/world-mission"            element={<WorldMissionPage />} />
+        <Route path="/world-mission/status"     element={<MissionStatusPage />} />
+        <Route path="/introduction"             element={<IntroductionPage />} />
+        <Route path="/introduction/beliefs"     element={<WhatWeBelievePage />} />
+        <Route path="/introduction/ci"          element={<CIPage />} />
+      </Route>
+
       <Route path="/v2"                       element={<HomePageV2 />} />
       <Route path="/v2/login"                 element={<MemberLoginV2 />} />
       <Route path="/v2/album"                 element={<AlbumV2 />} />
@@ -138,20 +155,10 @@ const AppRoutes = () => {
       <Route path="/v2/sermon/christian-life" element={<ChristianLifeV2 />} />
       <Route path="/v2/bible-seminar"         element={<BibleSeminarV2 />} />
       <Route path="/v2/bible-seminar/adults"  element={<BibleSeminarAdultsV2 />} />
-      <Route path="/bible-seminar"            element={<BibleSeminarPage />} />
-      <Route path="/bible-seminar/adults"     element={<BibleSeminarAdultsPage />} />
-      <Route path="/sermon"                   element={<SermonPage />} />
-      <Route path="/sermon/latest"            element={<LatestSermonPage />} />
-      <Route path="/sermon/sunday"            element={<SundaySermonPage />} />
-      <Route path="/sermon/christian-life"    element={<ChristianLifePage />} />
-      <Route path="/world-mission"            element={<WorldMissionPage />} />
-      <Route path="/world-mission/status"     element={<MissionStatusPage />} />
-      <Route path="/introduction"             element={<IntroductionPage />} />
-      <Route path="/introduction/beliefs"     element={<WhatWeBelievePage />} />
-      <Route path="/introduction/ci"          element={<CIPage />} />
 
       {/* ── Auth ── */}
       <Route path="/login"           element={user ? <Navigate to={homeRedirect} replace /> : <LoginPage />} />
+      <Route path="/activate-member" element={<ActivateMemberPage />} />
       <Route path="/forgot-password" element={user ? <Navigate to={homeRedirect} replace /> : <ForgotPasswordPage />} />
       <Route path="/reset-password"  element={user ? <Navigate to={homeRedirect} replace /> : <ResetPasswordPage />} />
       <Route path="/force-change-password" element={<ProtectedRoute><ForceChangePassword /></ProtectedRoute>} />
@@ -164,6 +171,7 @@ const AppRoutes = () => {
       <Route path="/dashboard"  element={<ProtectedRoute><MainLayout><DashboardPage /></MainLayout></ProtectedRoute>} />
       <Route path="/leader/teams" element={<ProtectedRoute><MainLayout><LeaderTeamsPage /></MainLayout></ProtectedRoute>} />
       <Route path="/settings"   element={<ProtectedRoute module="settings" action="read"><MainLayout><SettingsPage /></MainLayout></ProtectedRoute>} />
+      <Route path="/website-content" element={<ProtectedRoute><MainLayout><WebsiteContentPage /></MainLayout></ProtectedRoute>} />
       <Route path="/my-settings" element={<ProtectedRoute><MainLayout><MySettingsPage /></MainLayout></ProtectedRoute>} />
       <Route path="/audit-logs" element={<ProtectedRoute module="audit" action="read"><MainLayout><AuditLogPage /></MainLayout></ProtectedRoute>} />
       <Route path="/archives"   element={<ProtectedRoute module="archives" action="read"><MainLayout><ArchivesPage /></MainLayout></ProtectedRoute>} />

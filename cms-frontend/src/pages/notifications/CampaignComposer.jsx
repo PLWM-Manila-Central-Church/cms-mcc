@@ -32,6 +32,7 @@ export default function CampaignComposer({ user, caps, onClose, onCreated }) {
   const [members, setMembers] = useState([]);
   const [memberQuery, setMemberQuery] = useState('');
   const [memberResults, setMemberResults] = useState([]);
+  const [memberLookupPending, setMemberLookupPending] = useState(true);
   const [memberPage, setMemberPage] = useState(1);
   const [memberPages, setMemberPages] = useState(1);
   const submissionKey = useRef(null);
@@ -40,15 +41,25 @@ export default function CampaignComposer({ user, caps, onClose, onCreated }) {
   useEffect(() => {
     if (audienceType !== 'selected_members') return;
     const controller = new AbortController();
-    const timer = setTimeout(() => {
+    const search = memberQuery.trim();
+    setMemberLookupPending(true);
+    const loadMembers = () => {
       api.get('/outreach/campaigns/member-options', {
-        params: { search: memberQuery, page: memberPage }, signal: controller.signal,
+        params: { search, page: memberPage }, signal: controller.signal,
       }).then(({ data }) => {
         if (controller.signal.aborted) return;
         setMemberResults(data.data.items);
         setMemberPages(data.data.total_pages);
-      }).catch((failure) => { if (!controller.signal.aborted) setError(errorText(failure)); });
-    }, 200);
+      }).catch((failure) => {
+        if (controller.signal.aborted) return;
+        setMemberResults([]);
+        setMemberPages(1);
+        setError(errorText(failure));
+      }).finally(() => { if (!controller.signal.aborted) setMemberLookupPending(false); });
+    };
+    let timer;
+    if (search) timer = setTimeout(loadMembers, 200);
+    else loadMembers();
     return () => { clearTimeout(timer); controller.abort(); };
   }, [audienceType, memberQuery, memberPage]);
   const [eventId, setEventId] = useState('');
@@ -160,12 +171,15 @@ export default function CampaignComposer({ user, caps, onClose, onCreated }) {
           <div className="sms-selection">{members.map((member) => <button type="button" key={member.id} onClick={() => {
             setMembers((previous) => previous.filter((item) => item.id !== member.id)); setPreview(null);
           }} aria-label={'Remove ' + member.label}>{member.label} ×</button>)}</div>
-          <div className="sms-results">{memberResults.filter((member) => !members.some((item) => item.id === member.id)).map((member) => (
+          <div className="sms-results" aria-busy={memberLookupPending}>
+            {memberLookupPending && <p role="status">Finding members…</p>}
+            {!memberLookupPending && memberResults.length === 0 && !error && <p>No matching members.</p>}
+            {!memberLookupPending && memberResults.filter((member) => !members.some((item) => item.id === member.id)).map((member) => (
             <button type="button" key={member.id} onClick={() => {
               setMembers((previous) => [...previous, member]); setPreview(null);
             }}>Add {member.label}</button>
           ))}</div>
-          {memberPages > 1 && <div>
+          {!memberLookupPending && memberPages > 1 && <div>
             <button type="button" disabled={memberPage <= 1} onClick={() => setMemberPage(memberPage - 1)}>Previous members</button>
             <button type="button" disabled={memberPage >= memberPages} onClick={() => setMemberPage(memberPage + 1)}>Next members</button>
           </div>}

@@ -135,6 +135,8 @@ export const NAV_ITEMS = [
     icon: 'settings',
     permissions: { module: 'settings', action: 'read' },
   },
+  { label: 'Website Content', path: '/website-content', icon: 'document', roles: ['System Admin'] },
+  { label: 'Member Portal', path: '/portal', icon: 'home' },
 ];
 
 // Backward-compatible export mapping nav keys -> MonoIcon names

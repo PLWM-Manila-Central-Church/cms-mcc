@@ -29,6 +29,13 @@ const normalizedId = (value, field) => {
 
 const currentScopeId = (row) => Number(row.scope_id);
 
+function effectiveCellGroup(user, assignments) {
+  const cells = assignments.filter((row) => row.scope_type === "cell_group");
+  if (cells.length) return Number(cells.find((row) => Number(row.is_active) === 1 && !row.revoked_at)?.scope_id) || null;
+  // Keep pre-migration Cell Group Leader accounts working until an assignment is recorded.
+  return user.role?.role_name === "Cell Group Leader" ? Number(user.leads_cell_group_id) || null : null;
+}
+
 const targetsForRole = async (roleName, data = {}, existingRows = [], creating = false, legacyFields = {}) => {
   const allowed = ROLE_SCOPE_TYPES[roleName] || [];
   const desired = new Map(allowed.map((type) => [type, null]));
@@ -149,6 +156,13 @@ const persistAssignments = async ({
       Number(row.is_active ?? 1) === 1 && !row.revoked_at);
     if (active) continue;
 
+    if (scopeType === "cell_group") {
+      const { findCellGroupLeaders } = require("./cellGroupLeadership.service");
+      const assignments = await findCellGroupLeaders([scopeId], transaction, { lock: true });
+      const other = (assignments.get(Number(scopeId)) || []).some((leader) => leader.user_id !== Number(userId));
+      if (other) throw AppError.conflict("CELL_GROUP_LEADER_ASSIGNED", "This cell group already has a leader. Use Assign leader in Cell Groups to confirm the transfer.");
+    }
+
     const reactivated = matchingRows[0];
     const nextVersion = Number(reactivated?.version || 0) + 1;
     let row;
@@ -222,6 +236,7 @@ module.exports = {
   LEADER_ROLE,
   ROLE_SCOPE_TYPES,
   assignmentProjections,
+  effectiveCellGroup,
   persistAssignments,
   targetsForRole,
   validateAssignmentTargets,

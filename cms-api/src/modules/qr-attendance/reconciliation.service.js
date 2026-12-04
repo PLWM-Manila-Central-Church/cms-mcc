@@ -7,7 +7,7 @@ const { QrAttendanceSession, sequelize } = require("./models");
 
 const invalidateSessionFinalization = async (
   sessionId,
-  { transaction, actorId = null, reason = "attendance_changed" } = {},
+  { transaction, actorId = null, reason = "attendance_changed", notifyOutreach = true } = {},
 ) => {
   const readiness = await getQrSchemaReadiness();
   if (!readiness.ready) return null;
@@ -17,6 +17,7 @@ const invalidateSessionFinalization = async (
       transaction: managedTransaction,
       actorId,
       reason,
+      notifyOutreach,
     }));
   }
 
@@ -40,7 +41,7 @@ const invalidateSessionFinalization = async (
     finalized_by: null,
     finalized_revision: null,
   }, { transaction });
-  require("../outreach/hooks").afterSessionChange(session.id, transaction);
+  if (notifyOutreach) require("../outreach/hooks").afterSessionChange(session.id, transaction);
 
   if (wasFinalized) {
     await writeQrAudit({
@@ -59,7 +60,7 @@ const invalidateSessionFinalization = async (
 
 const invalidateServiceFinalization = async (
   serviceId,
-  { transaction, actorId = null, reason = "service_attendance_changed" } = {},
+  { transaction, actorId = null, reason = "service_attendance_changed", notifyOutreach = true } = {},
 ) => {
   const readiness = await getQrSchemaReadiness();
   if (!readiness.ready) return null;
@@ -70,7 +71,7 @@ const invalidateServiceFinalization = async (
     ...(transaction && { transaction }),
   });
   if (!session) return null;
-  return invalidateSessionFinalization(session.id, { transaction, actorId, reason });
+  return invalidateSessionFinalization(session.id, { transaction, actorId, reason, notifyOutreach });
 };
 
 module.exports = { invalidateServiceFinalization, invalidateSessionFinalization };

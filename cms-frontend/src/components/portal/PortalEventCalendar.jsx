@@ -105,10 +105,10 @@ export default function PortalEventCalendar({ events = [], onEventClick, c, f, i
   const [openDay, setOpenDay] = useState('');
   const [today] = useState(manilaToday);
 
-  const upcoming = useMemo(() => events
+  const scheduled = useMemo(() => events
     .filter((event) => event.status !== 'Cancelled')
-    .filter((event) => (endOf(event) || today) >= today)
-    .sort((left, right) => dateOf(left).localeCompare(dateOf(right))), [events, today]);
+    .sort((left, right) => dateOf(left).localeCompare(dateOf(right))), [events]);
+  const upcoming = scheduled.filter((event) => event.timing ? ['upcoming', 'current'].includes(event.timing) : endOf(event) >= today && event.status !== 'Completed');
 
   const cells = useMemo(() => {
     const [year, monthNumber] = month.split('-').map(Number);
@@ -119,11 +119,11 @@ export default function PortalEventCalendar({ events = [], onEventClick, c, f, i
       return {
         date,
         number: index + 1,
-        events: upcoming.filter((event) => dateOf(event) <= date && date <= endOf(event)),
+        events: scheduled.filter((event) => dateOf(event) <= date && date <= endOf(event)),
       };
     });
     return { offset, days };
-  }, [month, upcoming]);
+  }, [month, scheduled]);
 
   const monthEvents = new Set(cells.days.flatMap((day) => day.events.map((event) => event.id))).size;
   const openDayEvents = cells.days.find((day) => day.date === openDay)?.events || [];

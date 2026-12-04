@@ -1,13 +1,17 @@
 "use strict";
 
 jest.mock("../src/helpers/auditLog.helper", () => ({ log: jest.fn() }));
-jest.mock("../src/config/db", () => ({ query: jest.fn().mockResolvedValue([]) }));
+jest.mock("../src/config/db", () => ({
+  query: jest.fn().mockResolvedValue([]),
+  transaction: jest.fn(callback => callback({ LOCK: { UPDATE: "UPDATE" } })),
+}));
+jest.mock("../src/services/notifications.service", () => ({ notifyActivity: jest.fn(), notifyRoles: jest.fn() }));
 jest.mock("../src/models", () => ({
   Fund: { findAll: jest.fn() },
   Account: { findAll: jest.fn(), sum: jest.fn() },
   FinancialRecord: { findAll: jest.fn(), sum: jest.fn() },
   FinancialCategory: {},
-  Expense: { findAll: jest.fn(), findByPk: jest.fn(), create: jest.fn(), sum: jest.fn() },
+  Expense: { findAll: jest.fn(), findByPk: jest.fn(), findOne: jest.fn(), create: jest.fn(), sum: jest.fn() },
   ExpenseCategory: {},
   PaymentMethod: {},
   FinanceTransfer: { findAll: jest.fn(), create: jest.fn(), findByPk: jest.fn(), sum: jest.fn() },
@@ -47,7 +51,7 @@ describe("Phase 3 — Church Finance Upgrade service", () => {
 
   test("enforces maker-checker approval and separates Approved from Paid", async () => {
     const update = jest.fn();
-    models.Expense.findByPk.mockResolvedValue({ id: 9, status: "pending_approval", requested_by: 5, update });
+    models.Expense.findOne.mockResolvedValue({ id: 9, status: "pending_approval", requested_by: 5, update });
 
     // Non-admin requester cannot approve their own expense
     await expect(
@@ -56,12 +60,12 @@ describe("Phase 3 — Church Finance Upgrade service", () => {
 
     // Different approver approves -> status becomes 'approved' (NOT paid yet)
     await financeUpgrade.transitionExpenseStatus(9, "approve", {}, { userId: 2, roleName: "Pastor" });
-    expect(update).toHaveBeenCalledWith(expect.objectContaining({ status: "approved", approved_by: 2 }));
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({ status: "approved", approved_by: 2 }), expect.any(Object));
 
     // Only 'approved' can be marked paid
-    models.Expense.findByPk.mockResolvedValue({ id: 9, status: "approved", requested_by: 5, update });
+    models.Expense.findOne.mockResolvedValue({ id: 9, status: "approved", requested_by: 5, update });
     await financeUpgrade.transitionExpenseStatus(9, "mark-paid", { payment_reference: "CHK-101" }, { userId: 3, roleName: "Finance Team" });
-    expect(update).toHaveBeenCalledWith(expect.objectContaining({ status: "paid", paid_by: 3, payment_reference: "CHK-101" }));
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({ status: "paid", paid_by: 3, payment_reference: "CHK-101" }), expect.any(Object));
   });
 
   test("calculates Consolidated Financial Statement: Ending = Beginning + Income - Paid Expenses", async () => {

@@ -52,7 +52,7 @@ exports.getAllAttendance = async (user = {}) => {
 };
 
 // ── Single-query paginated member attendance history (replaces N+1 loop) ──
-exports.getMemberAttendanceHistory = async (memberId, { page = 1, limit = 20 } = {}, user = {}) => {
+exports.getMemberAttendanceHistory = async (memberId, { page = 1, limit = 20, activity_type: activityType } = {}, user = {}) => {
   const numericMemberId = Number(memberId);
   if (!Number.isSafeInteger(numericMemberId) || numericMemberId <= 0) {
     throw AppError.badRequest("VALIDATION", "Valid member ID is required");
@@ -61,8 +61,22 @@ exports.getMemberAttendanceHistory = async (memberId, { page = 1, limit = 20 } =
   const AttendanceModel = await getAttendanceModel();
   const pageNum = Math.max(1, parseInt(page, 10) || 1);
   const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 20));
+  if (activityType === "all" && AttendanceModel !== Attendance) {
+    const { getConfirmedMemberHistory } = require("./pastor-attendance.service");
+    const result = await getConfirmedMemberHistory(numericMemberId, { page: pageNum, limit: limitNum });
+    return {
+      ...result.pagination,
+      total_pages: Math.max(1, result.pagination.total_pages),
+      records: result.records.map((record) => ({
+        id: record.attendance_id, activity_type: record.activity_type, activity_id: record.activity_id,
+        activity_title: record.activity_title, activity_date: record.activity_date, session_title: record.session_title,
+        check_in_method: record.check_in_method, checked_in_at: record.checked_in_at,
+      })),
+    };
+  }
   const where = {
     member_id: numericMemberId,
+    ...(activityType === "all" && { check_in_method: { [Op.ne]: "pre-reg" } }),
     ...(AttendanceModel !== Attendance && { voided_at: null }),
   };
   const { count, rows } = await AttendanceModel.findAndCountAll({
@@ -85,6 +99,7 @@ exports.getMemberAttendanceHistory = async (memberId, { page = 1, limit = 20 } =
     total: count,
     page: pageNum,
     total_pages: Math.max(1, Math.ceil(count / limitNum)),
+    ...(activityType === "all" && { events_available: false }),
   };
 };
 
@@ -168,6 +183,7 @@ exports.createAttendance = async (data, recordedBy, user = {}, options = {}) => 
         transaction,
         actorId: recordedBy,
         reason: "legacy_service_check_in_restored",
+        notifyOutreach: !internal.historical,
       });
       await auditLog.log({
         userId: recordedBy,
@@ -198,6 +214,7 @@ exports.createAttendance = async (data, recordedBy, user = {}, options = {}) => 
         transaction,
         actorId: recordedBy,
         reason: "legacy_service_check_in_added",
+        notifyOutreach: !internal.historical,
       });
       if (transaction && !internal.skipSummary) {
         await syncServiceAttendanceSummary(service_id, transaction);
@@ -226,6 +243,7 @@ exports.createAttendance = async (data, recordedBy, user = {}, options = {}) => 
     transaction,
     actorId: recordedBy,
     reason: "legacy_service_check_in_added",
+    notifyOutreach: !internal.historical,
   });
 
   if (transaction && !internal.skipSummary) {

@@ -5,6 +5,7 @@ const sequelize = require("./config/db");
 const logger = require("./helpers/logger");
 const { startScheduler, stopScheduler } = require("./modules/outreach/scheduler");
 const { startArchiveRetention, stopArchiveRetention } = require("./modules/archives/retentionScheduler");
+const { startInventoryDueNotices, stopInventoryDueNotices } = require("./services/inventoryDueNotices.service");
 const { execSync } = require("child_process");
 
 const PORT = process.env.PORT || 5000;
@@ -60,6 +61,7 @@ const assertSecretStrength = (name) => {
     );
     startScheduler();
     startArchiveRetention();
+    startInventoryDueNotices();
 
     // ── Graceful Shutdown ──────────────────────────────────────
     let shuttingDown = false;
@@ -77,7 +79,7 @@ const assertSecretStrength = (name) => {
       }, SHUTDOWN_TIMEOUT_MS).unref();
 
       stopArchiveRetention();
-      stopScheduler().then(() => sequelize.close())
+      Promise.all([stopScheduler(), stopInventoryDueNotices()]).then(() => sequelize.close())
         .then(() => {
           logger.info("Database pool closed");
           process.exit(0);

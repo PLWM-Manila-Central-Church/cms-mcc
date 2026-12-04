@@ -7,6 +7,7 @@ const cache = require("../helpers/cache.helper");
 const auditLog = require("../helpers/auditLog.helper");
 const { ensureMemberInScope, getScope, getUnifiedAssignments, isScopedLeader } = require("../helpers/scopedLeader.helper");
 const AppError = require("../helpers/AppError");
+const { findCellGroupLeaders } = require("./cellGroupLeadership.service");
 
 const getCellGroupWhereForUser = (user = {}) => {
   if (user.roleName === "Leader") {
@@ -62,7 +63,11 @@ exports.getAllCellGroups = async (user = {}) => {
     },
     order: [["name", "ASC"]],
   });
-  return groups;
+  const leadership = await findCellGroupLeaders(groups.map((group) => group.id));
+  return groups.map((group) => ({
+    ...group.toJSON(),
+    leaders: (leadership.get(Number(group.id)) || []).filter((leader) => user.roleName === "System Admin" || leader.is_active),
+  }));
 };
 
 // ── Get Cell Group By ID ─────────────────────────────────────
@@ -70,7 +75,8 @@ exports.getCellGroupById = async (id, user = {}) => {
   ensureCellGroupAccess(id, user);
   const cellGroup = await CellGroup.findByPk(id);
   if (!cellGroup) throw AppError.notFound("RECORD_NOT_FOUND", "Cell group not found");
-  return cellGroup;
+  const leadership = await findCellGroupLeaders([cellGroup.id]);
+  return { ...cellGroup.toJSON(), leaders: (leadership.get(Number(id)) || []).filter((leader) => user.roleName === "System Admin" || leader.is_active) };
 };
 
 // ── Create Cell Group ────────────────────────────────────────

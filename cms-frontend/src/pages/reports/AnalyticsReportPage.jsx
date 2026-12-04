@@ -345,6 +345,10 @@ export default function AnalyticsReportPage() {
                         { label: 'Attendance rate', value: `${data.attendance_insights.attendance_rate_pct ?? 0}%`, hint: 'Avg vs active roster' },
                         { label: 'First-time visitors', value: number(data.attendance_insights.first_time_visitors) },
                         { label: 'Returning visitors', value: number(data.attendance_insights.returning_visitors) },
+                        ...(data.attendance_insights.seminar_newcomer_participants == null ? [] : [
+                          { label: 'Seminar newcomers', value: number(data.attendance_insights.seminar_newcomer_participants),
+                            hint: `${number(data.attendance_insights.seminar_newcomer_checkins)} day check-ins` },
+                        ]),
                         { label: 'Active follow-ups', value: number(data.attendance_insights.absent_streak_count), hint: 'Absence care queue' },
                       ]}
                     />

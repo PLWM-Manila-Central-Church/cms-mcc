@@ -1,3 +1,4 @@
+import { PublicCopy, useWebsiteContent } from './websiteContent';
 import { Link } from 'react-router-dom';
 import PublicLayout, { VideoEmbed } from './PublicLayout';
 
@@ -12,6 +13,7 @@ const VIDEOS = [
 ];
 
 export default function BibleSeminarAdultsPage() {
+  const videos = useWebsiteContent('bible-seminar-adults.videos', VIDEOS);
   return (
     <PublicLayout>
       <div className="page-hero">
@@ -20,46 +22,47 @@ export default function BibleSeminarAdultsPage() {
           <Link to="/bible-seminar">Bible Seminar</Link> /&nbsp;
           <span>For Adults</span>
         </div>
-        <h1>Bible Seminar — For Adults</h1>
-        <p>A 5-part video series presenting the core truths of the Gospel</p>
+        <h1><PublicCopy field="bible-seminar-adults.copy-1">Bible Seminar — For Adults</PublicCopy></h1>
+        <p><PublicCopy field="bible-seminar-adults.copy-2">A 5-part video series presenting the core truths of the Gospel</PublicCopy></p>
       </div>
 
       <section style={{ background: C.white, padding: '72px 24px' }}>
         <div style={{ maxWidth: 1100, margin: '0 auto' }}>
           <div style={{ marginBottom: 40, maxWidth: 640 }}>
-            <p style={{ fontSize: 15, color: C.sub, lineHeight: 1.75 }}>
+            <p style={{ fontSize: 15, color: C.sub, lineHeight: 1.75 }}><PublicCopy field="bible-seminar-adults.copy-3">
               These five sessions cover the essential truths of the Bible — from creation and the history of Israel, to the end of human history and eternal salvation through Jesus Christ. Each video starts at the key teaching section.
-            </p>
+            </PublicCopy></p>
           </div>
 
           {/* Featured first video */}
-          <div style={{ marginBottom: 40 }}>
+          {videos.length > 0 && <div style={{ marginBottom: 40 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14, fontSize: 11, fontWeight: 700, letterSpacing: 2, textTransform: 'uppercase', color: C.blue }}>
               <span style={{ width: 20, height: 2, background: C.blue, borderRadius: 2, display: 'inline-block' }} />Session 1
             </div>
             <div className="pub-vid-col">
-              <VideoEmbed videoId={VIDEOS[0].id} title={VIDEOS[0].title} start={227} />
+              <VideoEmbed videoId={videos[0].id} title={videos[0].title} start={227} />
               <div>
                 <div style={{ background: C.navy, color: '#fff', fontSize: 12, fontWeight: 700, padding: '3px 10px', borderRadius: 5, display: 'inline-block', marginBottom: 12 }}>Session 1</div>
-                <h3 style={{ fontFamily:"'Lora',serif", fontSize:'1.35rem', fontWeight:700, color:C.text, marginBottom:10, lineHeight:1.3 }}>{VIDEOS[0].title}</h3>
-                <div style={{ fontSize: 12, color: C.blue, fontWeight: 700, marginBottom: 12 }}>{VIDEOS[0].verse}</div>
-                <p style={{ fontSize: 14, color: C.sub, lineHeight: 1.7 }}>
+                <h3 style={{ fontFamily:"'Lora',serif", fontSize:'1.35rem', fontWeight:700, color:C.text, marginBottom:10, lineHeight:1.3 }}>{videos[0].title}</h3>
+                <div style={{ fontSize: 12, color: C.blue, fontWeight: 700, marginBottom: 12 }}>{videos[0].verse}</div>
+                <p style={{ fontSize: 14, color: C.sub, lineHeight: 1.7 }}><PublicCopy field="bible-seminar-adults.copy-4">
                   You can meet the living God who created the heavens and the earth, governs the history of mankind, loves humanity, and judges the world with righteousness and holiness.
-                </p>
+                </PublicCopy></p>
               </div>
             </div>
           </div>
 
-          {/* Sessions 2–5 grid */}
-          <h3 style={{ fontFamily:"'Lora',serif", fontSize:'1.2rem', fontWeight:700, color:C.text, marginBottom:20 }}>More Sessions</h3>
+          }
+          {/* Additional sessions */}
+          <h3 style={{ fontFamily:"'Lora',serif", fontSize:'1.2rem', fontWeight:700, color:C.text, marginBottom:20 }}><PublicCopy field="bible-seminar-adults.copy-5">More Sessions</PublicCopy></h3>
           <div className="grid2">
-            {VIDEOS.slice(1).map(v => (
+            {videos.slice(1).map((v, index) => (
               <div key={v.id} style={{ background: C.off, border: `1.5px solid ${C.border}`, borderRadius: 14, overflow: 'hidden', transition: 'all 0.2s' }}
                 onMouseEnter={e => { e.currentTarget.style.borderColor = 'rgba(21,101,192,0.35)'; e.currentTarget.style.boxShadow = '0 4px 20px rgba(11,36,71,0.09)'; }}
                 onMouseLeave={e => { e.currentTarget.style.borderColor = C.border; e.currentTarget.style.boxShadow = 'none'; }}>
-                <VideoEmbed videoId={v.id} title={`Session ${v.n}: ${v.title}`} start={227} style={{ borderRadius: 0 }} />
+                <VideoEmbed videoId={v.id} title={`Session ${(index + 2)}: ${v.title}`} start={227} style={{ borderRadius: 0 }} />
                 <div style={{ padding: '16px 18px' }}>
-                  <div style={{ fontSize: 10.5, fontWeight: 700, color: C.blue, letterSpacing: '0.5px', textTransform: 'uppercase', marginBottom: 5 }}>Session {v.n} · {v.verse}</div>
+                  <div style={{ fontSize: 10.5, fontWeight: 700, color: C.blue, letterSpacing: '0.5px', textTransform: 'uppercase', marginBottom: 5 }}>Session {(index + 2)} · {v.verse}</div>
                   <div style={{ fontFamily:"'Lora',serif", fontSize:'0.95rem', fontWeight:600, color:C.text, lineHeight:1.35 }}>{v.title}</div>
                 </div>
               </div>

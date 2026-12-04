@@ -6,6 +6,9 @@ import useIsMobile from '../../hooks/useIsMobile';
 import MonoIcon from '../common/MonoIcon';
 import { displayMemberName } from '../../utils/displayIdentity';
 import { localDateInputValue } from '../../utils/localDateInput';
+import SearchableMemberPicker from '../common/SearchableMemberPicker';
+import EventCompletionReport from './EventCompletionReport';
+import EventAssignmentManager, { searchEventMembers } from './EventAssignmentManager';
 import {
   blockInvalidDecimalKeys,
   blockInvalidIntegerKeys,
@@ -18,14 +21,17 @@ import {
 const php = (v) => `₱${Number(v || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 export default function EventWorkspacePanel({ eventId }) {
-  const { hasPermission } = useAuth();
+  const { hasPermission, user } = useAuth();
   const { prompt, confirm } = useConfirmation();
   const isMobile = useIsMobile();
-  const canEditEvent = hasPermission('events', 'update');
+  const limitedRole = ['Leader', 'Ministry Leader', 'Cell Group Leader', 'Group Leader', 'Member'].includes(user?.roleName);
+  const canEditEvent = !limitedRole && hasPermission('events', 'update');
+  const canRequestInventory = !['Pastor', 'Member'].includes(user?.roleName) && hasPermission('inventory', 'read');
   const canReadFinance = hasPermission('finance', 'read');
-  const canApproveFinance = hasPermission('finance', 'update');
+  const canApproveFinance = !limitedRole && hasPermission('finance', 'update');
 
   const [tab, setTab] = useState('program');
+  const [reportOpen, setReportOpen] = useState(false);
   const [ws, setWs] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -34,7 +40,7 @@ export default function EventWorkspacePanel({ eventId }) {
 
   // Quick add forms
   const [progForm, setProgForm] = useState({ start_time: '', end_time: '', title: '', lead_person: '' });
-  const [commForm, setCommForm] = useState({ name: '', responsibilities: '' });
+  const [commForm, setCommForm] = useState({ name: '', responsibilities: '', chair_member_id: '' });
   const [budgetForm, setBudgetForm] = useState({ title: 'Event Budget Proposal', category_name: 'Food & Hospitality', description: '', quantity: '1', unit_cost: '' });
   const [advForm, setAdvForm] = useState({ recipient_name: '', amount_released: '', notes: '' });
   const [liqForm, setLiqForm] = useState({ cash_advance_id: '', vendor: '', description: '', receipt_number: '', amount: '', expense_date: localDateInputValue() });
@@ -76,8 +82,8 @@ export default function EventWorkspacePanel({ eventId }) {
     if (!commForm.name.trim() || saving) return;
     setSaving(true); setError(''); setNotice('');
     try {
-      await axiosInstance.post(`/events/${eventId}/committees`, commForm);
-      setCommForm({ name: '', responsibilities: '' });
+      await axiosInstance.post(`/events/${eventId}/committees`, { ...commForm, chair_member_id: commForm.chair_member_id ? Number(commForm.chair_member_id) : null });
+      setCommForm({ name: '', responsibilities: '', chair_member_id: '' });
       setNotice('Committee added.');
       await loadWorkspace();
     } catch (err) {
@@ -236,15 +242,17 @@ export default function EventWorkspacePanel({ eventId }) {
   };
 
   if (loading && !ws) return <section style={S.card}><p style={S.muted}>Loading Event Workspace…</p></section>;
-  if (!ws) return null;
+  if (!ws) return <section style={S.card}><p role="alert">{error || 'Event workspace is unavailable.'}</p><button type="button" className="mcc-btn-secondary" onClick={loadWorkspace}>Try again</button></section>;
 
-  const showFinanceTabs = canReadFinance && !ws.finance_redacted;
+  const financeAccess = ws.finance_access || (canReadFinance && !ws.finance_redacted ? 'full' : 'none');
+  const showFinanceTabs = financeAccess !== 'none';
+  const showFinanceTotals = ['full', 'assigned'].includes(financeAccess) && Boolean(ws.financial_summary);
   const fin = ws.financial_summary || {};
   const tabs = [
     { id: 'program', label: `Program & Committees (${(ws.program?.length || 0) + (ws.committees?.length || 0)})` },
     ...(showFinanceTabs ? [
       { id: 'budget', label: `Budget & Advances (${(ws.budgets?.length || 0) + (ws.cash_advances?.length || 0)})` },
-      { id: 'liquidation', label: `Liquidation & Posting (${ws.liquidations?.length || 0})` },
+      ...(financeAccess !== 'assigned' ? [{ id: 'liquidation', label: `Liquidation & Posting (${ws.liquidations?.length || 0})` }] : []),
     ] : []),
     { id: 'resources', label: `Resources (${ws.inventory_requests?.length || 0})` },
     { id: 'report', label: 'Completion Checklist' },
@@ -262,19 +270,19 @@ export default function EventWorkspacePanel({ eventId }) {
               : 'Manage the event run-sheet, committees, linked equipment requests, and completion checklist.'}
           </p>
         </div>
-        <button type="button" onClick={() => window.print()} style={S.ghostBtn}>
-          <MonoIcon name="printer" size={14} /> Print Report
+        <button type="button" onClick={() => setReportOpen(true)} style={S.ghostBtn}>
+          <MonoIcon name="printer" size={14} /> Event report
         </button>
       </div>
 
       {/* Financial Reconciliation Strip */}
-      {showFinanceTabs && (
+      {showFinanceTotals && (
         <div style={{ ...S.kpiGrid, gridTemplateColumns: isMobile ? 'repeat(2, minmax(0, 1fr))' : 'repeat(5, minmax(0, 1fr))' }}>
           <MiniStat label="Approved Budget" value={php(fin.approved_budget)} accent="#005599" />
           <MiniStat label="Cash Advanced" value={php(fin.cash_advanced)} accent="#13b5ea" />
           <MiniStat label="Posted Expenses" value={php(fin.actual_posted_expenses)} accent="#003d70" />
           <MiniStat label="Budget Variance" value={php(fin.variance)} accent="#52647a" />
-          <MiniStat label="Returned / Reimbursed" value={`${php(fin.returned_cash)} / ${php(fin.reimbursement_due)}`} accent="#5c9dc4" />
+          {financeAccess === 'full' && <MiniStat label="Returned / Reimbursed" value={`${php(fin.returned_cash)} / ${php(fin.reimbursement_due)}`} accent="#5c9dc4" />}
         </div>
       )}
 
@@ -335,8 +343,9 @@ export default function EventWorkspacePanel({ eventId }) {
                 <div style={S.row}>
                   <input value={commForm.name} maxLength={100} onChange={(e) => setCommForm({ ...commForm, name: e.target.value })} placeholder="Committee (e.g. Food & Logistics)" style={S.input} required />
                   <input value={commForm.responsibilities} maxLength={250} onChange={(e) => setCommForm({ ...commForm, responsibilities: e.target.value })} placeholder="Responsibilities" style={S.input} />
-                  <button type="submit" disabled={saving} style={{ ...S.primaryBtn, opacity: saving ? 0.65 : 1 }}>Add</button>
+                  <button type="submit" disabled={saving} style={{ ...S.primaryBtn, opacity: saving ? 0.65 : 1 }}>Add committee</button>
                 </div>
+                <SearchableMemberPicker searchMembers={searchEventMembers} value={commForm.chair_member_id} onChange={(id) => setCommForm({ ...commForm, chair_member_id: id })} ariaLabel="Find a committee chair" placeholder="Optional chair" />
               </form>
             )}
             {(ws.committees || []).length === 0 ? <p style={S.muted}>No committees added yet.</p> : (
@@ -358,6 +367,8 @@ export default function EventWorkspacePanel({ eventId }) {
           </div>
         </div>
       )}
+
+      {activeTab === 'program' && <EventAssignmentManager eventId={eventId} workspace={ws} canEdit={canEditEvent} onSaved={loadWorkspace} />}
 
       {activeTab === 'budget' && showFinanceTabs && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
@@ -435,6 +446,14 @@ export default function EventWorkspacePanel({ eventId }) {
         </div>
       )}
 
+      {activeTab === 'budget' && financeAccess === 'assigned' && <div style={{ marginTop: 18 }}>
+        <h3 style={S.subTitle}>Posted expenses</h3>
+        {!ws.posted_expenses?.length ? <p style={S.muted}>No posted expenses.</p> : <div className="mcc-table-scroll">
+          <table style={S.table}><thead><tr><th style={S.th}>Date</th><th style={S.th}>Amount</th></tr></thead>
+            <tbody>{ws.posted_expenses.map((expense) => <tr key={expense.id}><td style={S.td}>{expense.date}</td><td style={S.td}>{php(expense.amount)}</td></tr>)}</tbody>
+          </table>
+        </div>}
+      </div>}
       {activeTab === 'liquidation' && showFinanceTabs && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
           {canEditEvent && (
@@ -492,9 +511,12 @@ export default function EventWorkspacePanel({ eventId }) {
 
       {activeTab === 'resources' && (
         <div>
-          <h3 style={S.subTitle}>Inventory &amp; Equipment Requests for this Event</h3>
+          <div style={S.head}>
+            <h3 style={S.subTitle}>Inventory &amp; equipment requests</h3>
+            {canRequestInventory && <a href={`/inventory?eventId=${eventId}`} className="mcc-btn-secondary">Request equipment</a>}
+          </div>
           {(ws.inventory_requests || []).length === 0 ? (
-            <p style={S.muted}>No inventory requests linked to this event yet. Create requests from the Inventory module and link this event.</p>
+            <p style={S.muted}>No inventory requests are linked to this event yet.</p>
           ) : (
             <div className="mcc-table-scroll">
               <table style={S.table}>
@@ -504,7 +526,7 @@ export default function EventWorkspacePanel({ eventId }) {
                     <tr key={r.id} style={S.tr}>
                       <td style={S.td}><strong>{r.item?.name || `Item #${r.item_id}`}</strong></td>
                       <td style={S.td}>{r.quantity} {r.item?.unit || ''}</td>
-                      <td style={S.td}><span style={S.pill}>{r.status}</span></td>
+                      <td style={S.td}><span style={S.pill}>{(r.fulfillment_state || r.status).replaceAll('_', ' ')}</span></td>
                     </tr>
                   ))}
                 </tbody>
@@ -527,6 +549,7 @@ export default function EventWorkspacePanel({ eventId }) {
           </div>
         </div>
       )}
+      {reportOpen && <EventCompletionReport eventId={eventId} open={reportOpen} onClose={() => setReportOpen(false)} />}
     </section>
   );
 }

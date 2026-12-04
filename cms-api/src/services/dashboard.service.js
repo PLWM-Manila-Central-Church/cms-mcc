@@ -5,6 +5,8 @@ const sequelize = require("../config/db");
 const cache = require("../helpers/cache.helper");
 const { getAttendanceModel } = require("../helpers/attendanceSummary.helper");
 const dateOnlyInTimezone = require("../helpers/dateOnlyInTimezone");
+const { publishedEventWhere, eventTiming } = require("../helpers/eventVisibility.helper");
+const { financeAccess, leaderRoles } = require("../helpers/eventWorkspaceAccess.helper");
 const {
   Member, FinancialRecord, FinancialCategory, Expense, Service, Event,
   InventoryItem, InventoryRequest, AuditLog, User,
@@ -379,6 +381,9 @@ exports.getStats = async ({
   const now = new Date();
   const { manilaDate, start: todayStart, end: todayEnd, monthStart, monthStartDate } = todayRangeManila(now);
   const isMember = roleName === "Member";
+  const isLeader = leaderRoles.has(roleName);
+  const selfFinance = isMember && Boolean(memberId);
+  const canSeeFinanceDetails = await financeAccess(null, { ...user, roleName }) === "full";
 
   const isUnifiedLeader = roleName === "Leader";
   const leaderScope = isUnifiedLeader ? getScope(user) : null;
@@ -390,7 +395,7 @@ exports.getStats = async ({
     ? `dashboard:member:${memberId}`
     : isUnifiedLeader
       ? `dashboard:Leader:${userId || ""}:${leaderScope?.type || ""}:${leaderScope?.id || ""}:${leaderScopeSignature}`
-      : `dashboard:${roleName}:${leadsMinistryId || ""}:${leadsCellGroupId || ""}:${leadsGroupId || ""}`;
+      : `dashboard:${roleName}:${leadsMinistryId || ""}:${leadsCellGroupId || ""}:${leadsGroupId || ""}:${canSeeFinanceDetails ? "finance" : "standard"}`;
 
   const cached = cache.get(cacheKey);
   if (cached) return cached;
@@ -401,7 +406,6 @@ exports.getStats = async ({
   const financeWhere = { is_deleted: 0, transaction_date: { [Op.gte]: monthStartDate } };
   if (isMember && memberId) financeWhere.member_id = memberId;
   const recentFinanceWhere = { is_deleted: 0, ...(isMember && memberId ? { member_id: memberId } : {}) };
-  const canSeeFinanceDetails = ["System Admin", "Pastor", "Finance Team"].includes(roleName);
 
   const leaderMemberWhere = isUnifiedLeader ? await getMemberScopeWhere(user) : null;
   const memberScopedWhere = leaderMemberWhere
@@ -425,14 +429,14 @@ exports.getStats = async ({
   const [
     totalThisMonth, totalExpenseThisMonth, recentRecords,
     upcomingServices, upcomingServiceList,
-    upcomingEvents,
+    upcomingEventRows,
     pendingRequests, lowStock, rawRecentActivity,
   ] = await Promise.all([
-    isUnifiedLeader ? Promise.resolve(0) : FinancialRecord.sum("amount", { where: financeWhere }).then((v) => Number(v || 0)),
+    canSeeFinanceDetails || selfFinance ? FinancialRecord.sum("amount", { where: financeWhere }).then((v) => Number(v || 0)) : 0,
     canSeeFinanceDetails && Expense?.sum
       ? Expense.sum("amount", { where: { is_deleted: 0, date: { [Op.gte]: monthStartDate } } }).then((v) => Number(v || 0))
       : Promise.resolve(0),
-    isUnifiedLeader ? Promise.resolve([]) : FinancialRecord.findAll({
+    canSeeFinanceDetails || selfFinance ? FinancialRecord.findAll({
       where: recentFinanceWhere,
       order: [["transaction_date", "DESC"]],
       limit: 6,
@@ -440,7 +444,7 @@ exports.getStats = async ({
         { model: Member,            attributes: ["id", "first_name", "last_name"], required: false },
         { model: FinancialCategory, as: "category", attributes: ["id", "name"],   required: false },
       ],
-    }),
+    }) : [],
     Service.count({ where: { service_date: { [Op.gte]: manilaDate }, status: "published" } }),
     Service.findAll({
       where: { service_date: { [Op.gte]: manilaDate }, status: "published" },
@@ -449,17 +453,22 @@ exports.getStats = async ({
       attributes: ["id", "title", "service_date", "service_time", "status"],
     }),
     Event.findAll({
-      where: { start_date: { [Op.gte]: manilaDate }, status: "Upcoming" },
+      where: {
+        ...publishedEventWhere,
+        status: { [Op.in]: ["Upcoming", "Ongoing"] },
+        [Op.or]: [{ start_date: { [Op.gte]: manilaDate } }, { end_date: { [Op.gte]: manilaDate } }],
+      },
+      attributes: ["id", "title", "location", "start_date", "end_date", "start_time", "end_time", "status"],
       order: [["start_date", "ASC"]],
-      limit: 5,
+      limit: 24,
     }),
-    isUnifiedLeader
+    isLeader
       ? InventoryRequest.count({ where: { status: "pending", requested_by: userId } })
       : InventoryRequest.count({ where: { status: "pending" } }),
     isUnifiedLeader ? Promise.resolve(0) : InventoryItem.count({
       where: sequelize.literal("low_stock_threshold IS NOT NULL AND quantity <= low_stock_threshold"),
     }),
-    !isMember && !isUnifiedLeader
+    !isMember && !isLeader
       ? AuditLog.findAll({
           where: { action: { [Op.notIn]: NOISY_ACTIVITY_ACTIONS } },
           order: [["created_at", "DESC"]],
@@ -468,6 +477,9 @@ exports.getStats = async ({
         })
       : Promise.resolve([]),
   ]);
+  const upcomingEvents = (upcomingEventRows || []).map((event) => ({
+    ...(event.toJSON?.() || event), timing: eventTiming(event, now),
+  })).filter(({ timing }) => timing === "current" || timing === "upcoming").slice(0, 5);
 
   const recentActivity = (rawRecentActivity || []).map(formatActivityRow);
 

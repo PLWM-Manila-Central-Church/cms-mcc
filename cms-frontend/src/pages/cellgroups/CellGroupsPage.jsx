@@ -8,8 +8,11 @@ import { cellGroupPageTitle } from '../../utils/roleDisplay';
 import MonoIcon from '../../components/common/MonoIcon';
 import IconActionButton from '../../components/common/IconActionButton';
 import CellMeetingsPanel from '../../components/cellgroups/CellMeetingsPanel';
+import AssignCellGroupLeaderDialog from '../../components/cellgroups/AssignCellGroupLeaderDialog';
 
 const EMPTY_FORM = { name: '', area: '' };
+const groupLeaderLabel = (group) => (group.leaders || [])
+  .map(({ name, is_active }) => is_active ? name : `${name} (inactive login)`).join(', ') || 'Unassigned';
 
 export default function CellGroupsPage() {
   const navigate = useNavigate();
@@ -21,6 +24,7 @@ export default function CellGroupsPage() {
   const canCreate = hasPermission('cell_groups', 'create') && !isCellGroupLeader;
   const canUpdate = hasPermission('cell_groups', 'update') && !isCellGroupLeader;
   const canDelete = hasPermission('cell_groups', 'delete') && !isCellGroupLeader;
+  const canAssignLeader = user?.roleName === 'System Admin' && canUpdate;
 
   const [groups,    setGroups]    = useState([]);
   const [members,   setMembers]   = useState([]);
@@ -35,6 +39,7 @@ export default function CellGroupsPage() {
   const [assignResults, setAssignResults] = useState([]);
   const [assignLoading, setAssignLoading] = useState(false);
   const [assigningId, setAssigningId] = useState(null);
+  const [leaderTarget, setLeaderTarget] = useState(null);
 
   // Modal state
   const [modal,     setModal]     = useState(null); // null | 'add' | 'edit'
@@ -470,6 +475,7 @@ export default function CellGroupsPage() {
                     ? <span style={{ ...S.areaBadge, marginTop: 3, display: 'inline-block' }}>{g.area}</span>
                     : <span style={{ fontSize: 12, color: '#cbd5e1' }}>No area</span>
                   }
+                  <div style={{ fontSize: 13, overflowWrap: 'anywhere', marginTop: 4 }}>Leader: {groupLeaderLabel(g)}</div>
                 </div>
                 {/* Member count — prominent on mobile */}
                 <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', background: '#eff6ff', borderRadius: 10, padding: '6px 12px', flexShrink: 0 }}>
@@ -479,7 +485,8 @@ export default function CellGroupsPage() {
               </div>
               {/* Action buttons */}
               {(canUpdate || canDelete) && (
-                <div style={{ display: 'flex', gap: 8, borderTop: '1px solid #f1f5f9', paddingTop: 10 }}>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', borderTop: '1px solid #f1f5f9', paddingTop: 10 }}>
+                  {canAssignLeader && <button type="button" className="mcc-btn-secondary" onClick={() => setLeaderTarget(g)}>Assign leader</button>}
                   {canUpdate && (
                     <button onClick={() => openEdit(g)} style={{ ...S.editBtn, flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
                       <MonoIcon name="edit" size={14} /> Edit
@@ -504,6 +511,7 @@ export default function CellGroupsPage() {
                 <th style={S.th}>#</th>
                 <th style={S.th}>Name</th>
                 <th style={S.th}>Area</th>
+                <th style={S.th}>Leader</th>
                 <th style={S.th}>Members</th>
                 {(canUpdate || canDelete) && <th style={{ ...S.th, textAlign: 'right' }}>Actions</th>}
               </tr>
@@ -521,6 +529,7 @@ export default function CellGroupsPage() {
                   <td style={S.td}>
                     {g.area ? <span style={S.areaBadge}>{g.area}</span> : <span style={S.noArea}>—</span>}
                   </td>
+                  <td style={{ ...S.td, overflowWrap: 'anywhere' }}>{groupLeaderLabel(g)}</td>
                   <td style={S.td}>
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, background: '#eff6ff', color: '#1d4ed8', borderRadius: 20, padding: '3px 10px', fontSize: 12, fontWeight: 700 }}>
                       {g.memberCount ?? 0}
@@ -529,6 +538,7 @@ export default function CellGroupsPage() {
                   {(canUpdate || canDelete) && (
                     <td style={{ ...S.td, textAlign: 'right' }}>
                       <div className="mcc-icon-action-group" style={{ justifyContent: 'flex-end' }}>
+                        {canAssignLeader && <button type="button" className="mcc-btn-secondary" onClick={() => setLeaderTarget(g)}>Assign leader</button>}
                         {canUpdate && <IconActionButton icon="edit" label="Edit" title="Edit cell group" tone="primary" onClick={() => openEdit(g)} />}
                         {canDelete && <IconActionButton icon="archive" label="Archive" title="Archive cell group" tone="danger" onClick={() => { setDelTarget(g); setDelError(''); }} />}
                       </div>
@@ -540,6 +550,13 @@ export default function CellGroupsPage() {
           </table></div>
         </div>
       )}
+
+      {leaderTarget && <AssignCellGroupLeaderDialog group={leaderTarget} onClose={() => setLeaderTarget(null)} onAssigned={(leaders) => {
+        setGroups((current) => current.map((group) => group.id === leaderTarget.id ? { ...group, leaders } : group));
+        void load();
+        showToast('Cell group leader updated.');
+        setLeaderTarget(null);
+      }} />}
 
       {/* ── Add / Edit Modal ── */}
       {isCellGroupLeader && (

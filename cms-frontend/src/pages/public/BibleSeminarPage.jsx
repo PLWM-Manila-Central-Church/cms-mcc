@@ -1,3 +1,4 @@
+import { PublicCopy, useWebsiteContent } from './websiteContent';
 import { Link } from 'react-router-dom';
 import PublicLayout from './PublicLayout';
 import MonoIcon from '../../components/common/MonoIcon';
@@ -13,6 +14,7 @@ const TOPICS = [
 ];
 
 export default function BibleSeminarPage() {
+  const topics = useWebsiteContent('bible-seminar.topics', TOPICS);
   return (
     <PublicLayout>
       {/* Hero */}
@@ -20,8 +22,8 @@ export default function BibleSeminarPage() {
         <div className="breadcrumb">
           <Link to="/">Home</Link> <span>/</span> <span>Bible Seminar</span>
         </div>
-        <h1>Bible Seminar</h1>
-        <p>Are you looking for answers about life and eternal life?</p>
+        <h1><PublicCopy field="bible-seminar.copy-1">Bible Seminar</PublicCopy></h1>
+        <p><PublicCopy field="bible-seminar.copy-2">Are you looking for answers about life and eternal life?</PublicCopy></p>
       </div>
 
       {/* Intro */}
@@ -32,15 +34,15 @@ export default function BibleSeminarPage() {
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14, fontSize: 11, fontWeight: 700, letterSpacing: 2, textTransform: 'uppercase', color: C.blue }}>
                 <span style={{ width: 20, height: 2, background: C.blue, borderRadius: 2, display: 'inline-block' }} />What is the Bible Seminar?
               </div>
-              <h2 style={{ fontFamily:"'Lora',serif", fontSize:'clamp(1.5rem,2.5vw,2rem)', fontWeight:700, color:C.text, marginBottom:16, lineHeight:1.3 }}>
+              <h2 style={{ fontFamily:"'Lora',serif", fontSize:'clamp(1.5rem,2.5vw,2rem)', fontWeight:700, color:C.text, marginBottom:16, lineHeight:1.3 }}><PublicCopy field="bible-seminar.copy-3">
                 The Gospel shared through 5 powerful sermons
-              </h2>
-              <p className="prose" style={{ marginBottom: 20 }}>
+              </PublicCopy></h2>
+              <p className="prose" style={{ marginBottom: 20 }}><PublicCopy field="bible-seminar.copy-4">
                 A Bible Seminar is a seminar that shares the gospel message — primarily composed of five sermons that summarize and explain how the Bible is true and how God saved us from sin through Jesus Christ.
-              </p>
-              <p className="prose" style={{ marginBottom: 24 }}>
+              </PublicCopy></p>
+              <p className="prose" style={{ marginBottom: 24 }}><PublicCopy field="bible-seminar.copy-5">
                 The seminar covers history in the Bible and world history, wisdom in the Bible and modern science, prophecies in the Bible and their relevance to the present and future.
-              </p>
+              </PublicCopy></p>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                 {[['book', 'Prove the existence of God', 'Meet the living God who created the heavens and earth.'],
                   ['cross', "Testify to the Bible's truth", "The Bible is not mere religion — it is God's history."],
@@ -59,9 +61,9 @@ export default function BibleSeminarPage() {
             <div style={{ background: C.navy, borderRadius:14, overflow:'hidden' }}>
               <div style={{ padding:'24px 24px 20px', borderBottom:'1px solid rgba(255,255,255,0.1)' }}>
                 <div style={{ fontFamily:"'Lora',serif", fontSize:'1.4rem', fontWeight:700, color:'#fff', marginBottom:8 }}>"The greatest problem in life"</div>
-                <p style={{ fontSize:13.5, color:'rgba(255,255,255,0.6)', lineHeight:1.7 }}>
+                <p style={{ fontSize:13.5, color:'rgba(255,255,255,0.6)', lineHeight:1.7 }}><PublicCopy field="bible-seminar.copy-6">
                   Throughout a person's life, there are countless things to learn and accomplish. However, among them, there are a few absolute issues that must be understood and resolved — questions about God, the Bible, and eternal life.
-                </p>
+                </PublicCopy></p>
               </div>
               <div style={{ padding:'20px 24px' }}>
                 <div style={{ fontSize:13, color:'rgba(255,255,255,0.45)', fontStyle:'italic', lineHeight:1.7, marginBottom:14 }}>
@@ -85,13 +87,13 @@ export default function BibleSeminarPage() {
 
           {/* 5 Topics */}
           <div>
-            <h3 style={{ fontFamily:"'Lora',serif", fontSize:'1.5rem', fontWeight:700, color:C.text, marginBottom:24 }}>The 5 Seminar Topics</h3>
+            <h3 style={{ fontFamily:"'Lora',serif", fontSize:'1.5rem', fontWeight:700, color:C.text, marginBottom:24 }}><PublicCopy field="bible-seminar.copy-7">The 5 Seminar Topics</PublicCopy></h3>
             <div style={{ display:'flex', flexDirection:'column', gap:16 }}>
-              {TOPICS.map(t => (
-                <div key={t.n} style={{ display:'flex', gap:16, alignItems:'flex-start', background:C.off, border:`1.5px solid ${C.border}`, borderRadius:12, padding:'20px 22px', transition:'all 0.2s' }}
+              {topics.map((t, index) => (
+                <div key={index} style={{ display:'flex', gap:16, alignItems:'flex-start', background:C.off, border:`1.5px solid ${C.border}`, borderRadius:12, padding:'20px 22px', transition:'all 0.2s' }}
                   onMouseEnter={e => { e.currentTarget.style.background='#fff'; e.currentTarget.style.borderColor='rgba(21,101,192,0.3)'; }}
                   onMouseLeave={e => { e.currentTarget.style.background=C.off; e.currentTarget.style.borderColor=C.border; }}>
-                  <div style={{ width:36, height:36, background:C.navy, color:'#fff', borderRadius:8, display:'flex', alignItems:'center', justifyContent:'center', fontSize:14, fontWeight:700, flexShrink:0 }}>{t.n}</div>
+                  <div style={{ width:36, height:36, background:C.navy, color:'#fff', borderRadius:8, display:'flex', alignItems:'center', justifyContent:'center', fontSize:14, fontWeight:700, flexShrink:0 }}>{index + 1}</div>
                   <div style={{ flex:1 }}>
                     <div style={{ fontFamily:"'Lora',serif", fontSize:'1rem', fontWeight:600, color:C.text, marginBottom:4, lineHeight:1.35 }}>{t.title}</div>
                     <div style={{ fontSize:11, color:C.blue, fontWeight:700, marginBottom:6, letterSpacing:'0.4px' }}>{t.verse}</div>

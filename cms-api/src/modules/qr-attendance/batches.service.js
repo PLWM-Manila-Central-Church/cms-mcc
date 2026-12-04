@@ -12,6 +12,7 @@ const {
   sequelize,
 } = require("./models");
 const { writeQrAudit } = require("./audit");
+const { notifyActivity, notifyRoles } = require("../../services/notifications.service");
 const { createEventAttendance, createServiceAttendance } = require("./attendanceWriter");
 const dashboardCache = require("../../helpers/cache.helper");
 const { syncServiceAttendanceSummary } = require("../../helpers/attendanceSummary.helper");
@@ -308,6 +309,10 @@ const submitBatch = async (batchId, expectedRevision, user) =>
       newValues: { batch_id: batch.id, session_id: session.id, item_count: items.length },
       transaction,
     });
+    await notifyRoles(["Registration Team", "System Admin"], {
+      type: "attendance_batch_submitted", message: "A leader attendance batch is ready to review.",
+      reference_type: "attendance_batch", reference_id: session.id, transitionKey: `submitted:${batch.id}:${batch.revision}`, transaction,
+    });
     return { batch, payload: formatQrPayload("batch", batch.public_id), item_count: items.length };
   });
 
@@ -366,6 +371,11 @@ const rejectBatch = async (batchId, reason, expectedRevision, user) =>
       recordId: batch.id,
       newValues: { batch_id: batch.id, reason: reason.trim() },
       transaction,
+    });
+    await notifyActivity({
+      userIds: [batch.submitted_by], type: "attendance_batch_rejected",
+      message: "Your attendance batch was returned. Open the session to review the reason.",
+      reference_type: "attendance_batch", reference_id: batch.session_id, transitionKey: `rejected:${batch.id}:${batch.revision}`, transaction,
     });
     return batch;
   });
@@ -619,6 +629,10 @@ const approveBatchAttempt = async (batchId, data, user, { lateApproval = false }
         late_approval_reason: late ? String(data.late_approval_reason).trim() : null,
       },
       transaction,
+    });
+    await notifyActivity({
+      userIds: [batch.submitted_by], type: "attendance_batch_approved", message: "Your attendance batch was approved.",
+      reference_type: "attendance_batch", reference_id: session.id, transitionKey: `approved:${batch.id}:${batch.revision}`, transaction,
     });
     return {
       batch,

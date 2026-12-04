@@ -1,0 +1,1578 @@
+{
+  "home.copy-1": {
+    "page": "home",
+    "label": "Text — Join us in Sermons, Fellowships, and Retreats",
+    "kind": "copy",
+    "value": "Join us in Sermons, Fellowships, and Retreats"
+  },
+  "home.copy-2": {
+    "page": "home",
+    "label": "Text — \"I shall not die, but live, and declare the works of the LORD\" — Ps",
+    "kind": "copy",
+    "value": "\"I shall not die, but live, and declare the works of the LORD\" — Psalm 118:17"
+  },
+  "home.copy-3": {
+    "page": "home",
+    "label": "Text — A community rooted in faith, love, and mission — serving Manila and",
+    "kind": "copy",
+    "value": "A community rooted in faith, love, and mission — serving Manila and the Philippines for His glory."
+  },
+  "home.copy-4": {
+    "page": "home",
+    "label": "Text — Philippine Life Word Mission",
+    "kind": "copy",
+    "value": "Philippine Life Word Mission"
+  },
+  "home.church-name": {
+    "page": "home",
+    "label": "Church name",
+    "kind": "copy",
+    "value": "Manila Central Church"
+  },
+  "home.copy-5": {
+    "page": "home",
+    "label": "Text — Join us for sermons, Bible study, and fellowship.",
+    "kind": "copy",
+    "value": "Join us for sermons, Bible study, and fellowship."
+  },
+  "home.copy-6": {
+    "page": "home",
+    "label": "Heading — Church Gatherings Schedule",
+    "kind": "copy",
+    "value": "Church Gatherings Schedule"
+  },
+  "home.copy-7": {
+    "page": "home",
+    "label": "Text — Join us every week for worship, Word, and fellowship.",
+    "kind": "copy",
+    "value": "Join us every week for worship, Word, and fellowship."
+  },
+  "home.copy-8": {
+    "page": "home",
+    "label": "Heading — Events / Announcements",
+    "kind": "copy",
+    "value": "Events / Announcements"
+  },
+  "home.copy-9": {
+    "page": "home",
+    "label": "Heading — Are you looking for answers about life and eternal life?",
+    "kind": "copy",
+    "value": "Are you looking for answers about life and eternal life?"
+  },
+  "home.copy-10": {
+    "page": "home",
+    "label": "Text — The Bible Seminar covers 5 sessions that share the Gospel message —",
+    "kind": "copy",
+    "value": "The Bible Seminar covers 5 sessions that share the Gospel message — exploring how the Bible is true and how God saved us through Jesus Christ."
+  },
+  "home.copy-11": {
+    "page": "home",
+    "label": "Text — \"I shall not die, but live, And declare the works of the LORD.\"",
+    "kind": "copy",
+    "value": "\"I shall not die, but live, And declare the works of the LORD.\""
+  },
+  "home.copy-12": {
+    "page": "home",
+    "label": "Text — Manila Central Church stands as the mother church of PLWM — the Phi",
+    "kind": "copy",
+    "value": "Manila Central Church stands as the mother church of PLWM — the Philippine Life Word Mission. Through faithful ministry, we have grown to plant churches and establish mission branches across every region of the Philippines."
+  },
+  "home.copy-13": {
+    "page": "home",
+    "label": "Text — Vision 26/800 · \"Love One Another\" · One Mind | Obedience | Sacrifi",
+    "kind": "copy",
+    "value": "Vision 26/800 · \"Love One Another\" · One Mind | Obedience | Sacrifice"
+  },
+  "home.copy-14": {
+    "page": "home",
+    "label": "Text — Join our community and experience the joy of Fellowship, Sermon, an",
+    "kind": "copy",
+    "value": "Join our community and experience the joy of Fellowship, Sermon, and Retreats. Every person belongs here."
+  },
+  "home.hero-video": {
+    "page": "home",
+    "label": "Desktop hero YouTube video ID",
+    "kind": "video",
+    "value": "4v-66wXlQCE"
+  },
+  "bible-seminar.copy-1": {
+    "page": "bible-seminar",
+    "label": "Heading — Bible Seminar",
+    "kind": "copy",
+    "value": "Bible Seminar"
+  },
+  "bible-seminar.copy-2": {
+    "page": "bible-seminar",
+    "label": "Text — Are you looking for answers about life and eternal life?",
+    "kind": "copy",
+    "value": "Are you looking for answers about life and eternal life?"
+  },
+  "bible-seminar.copy-3": {
+    "page": "bible-seminar",
+    "label": "Heading — The Gospel shared through 5 powerful sermons",
+    "kind": "copy",
+    "value": "The Gospel shared through 5 powerful sermons"
+  },
+  "bible-seminar.copy-4": {
+    "page": "bible-seminar",
+    "label": "Text — A Bible Seminar is a seminar that shares the gospel message — prima",
+    "kind": "copy",
+    "value": "A Bible Seminar is a seminar that shares the gospel message — primarily composed of five sermons that summarize and explain how the Bible is true and how God saved us from sin through Jesus Christ."
+  },
+  "bible-seminar.copy-5": {
+    "page": "bible-seminar",
+    "label": "Text — The seminar covers history in the Bible and world history, wisdom i",
+    "kind": "copy",
+    "value": "The seminar covers history in the Bible and world history, wisdom in the Bible and modern science, prophecies in the Bible and their relevance to the present and future."
+  },
+  "bible-seminar.copy-6": {
+    "page": "bible-seminar",
+    "label": "Text — Throughout a person's life, there are countless things to learn and",
+    "kind": "copy",
+    "value": "Throughout a person's life, there are countless things to learn and accomplish. However, among them, there are a few absolute issues that must be understood and resolved — questions about God, the Bible, and eternal life."
+  },
+  "bible-seminar.copy-7": {
+    "page": "bible-seminar",
+    "label": "Heading — The 5 Seminar Topics",
+    "kind": "copy",
+    "value": "The 5 Seminar Topics"
+  },
+  "bible-seminar.topics": {
+    "page": "bible-seminar",
+    "label": "Seminar topics",
+    "kind": "topics",
+    "value": [
+      {
+        "title": "God Who Created the Heavens and the Earth Is Alive",
+        "verse": "Genesis 1:1",
+        "body": "You can meet the living God who created the heavens and the earth, governs the history of mankind, loves humanity, and judges the world with righteousness and holiness."
+      },
+      {
+        "title": "Creation and Historical Events in the Bible",
+        "verse": "Isaiah 46:9",
+        "body": "Only the Almighty One who dwells in the eternal realm can declare the great events of human history exactly as they are. The Bible proves God authored history."
+      },
+      {
+        "title": "What Is God's Purpose in Choosing Israel?",
+        "verse": "Isaiah 43:10",
+        "body": "As God's chosen people, Israel was set apart to testify about Him — a nation with a miraculous history of rise and fall, a witness to the living God even today."
+      },
+      {
+        "title": "Our History and the Future Through the Bible",
+        "verse": "Matthew 24:3",
+        "body": "God predetermined the timeline of history. Once His plans are fulfilled, history will come to an end. Jesus Christ will return, marking the conclusion of the age of salvation."
+      },
+      {
+        "title": "What Is the End of Human History and God's Kingdom?",
+        "verse": "Revelation 20:4",
+        "body": "The Bible reveals the end of human history and the eternal kingdom prepared by God for those who receive salvation through Jesus Christ."
+      }
+    ]
+  },
+  "bible-seminar-adults.copy-1": {
+    "page": "bible-seminar-adults",
+    "label": "Heading — Bible Seminar — For Adults",
+    "kind": "copy",
+    "value": "Bible Seminar — For Adults"
+  },
+  "bible-seminar-adults.copy-2": {
+    "page": "bible-seminar-adults",
+    "label": "Text — A 5-part video series presenting the core truths of the Gospel",
+    "kind": "copy",
+    "value": "A 5-part video series presenting the core truths of the Gospel"
+  },
+  "bible-seminar-adults.copy-3": {
+    "page": "bible-seminar-adults",
+    "label": "Text — These five sessions cover the essential truths of the Bible — from ",
+    "kind": "copy",
+    "value": "These five sessions cover the essential truths of the Bible — from creation and the history of Israel, to the end of human history and eternal salvation through Jesus Christ. Each video starts at the key teaching section."
+  },
+  "bible-seminar-adults.copy-4": {
+    "page": "bible-seminar-adults",
+    "label": "Text — You can meet the living God who created the heavens and the earth, ",
+    "kind": "copy",
+    "value": "You can meet the living God who created the heavens and the earth, governs the history of mankind, loves humanity, and judges the world with righteousness and holiness."
+  },
+  "bible-seminar-adults.copy-5": {
+    "page": "bible-seminar-adults",
+    "label": "Heading — More Sessions",
+    "kind": "copy",
+    "value": "More Sessions"
+  },
+  "bible-seminar-adults.videos": {
+    "page": "bible-seminar-adults",
+    "label": "Bible Seminar videos",
+    "kind": "videos",
+    "value": [
+      {
+        "id": "6jDTQBiD1JY",
+        "title": "God Who Created the Heavens and the Earth Is Alive",
+        "verse": "Genesis 1:1"
+      },
+      {
+        "id": "QTzLZgK_-lI",
+        "title": "Creation and Historical Events in the Bible",
+        "verse": "Isaiah 46:9"
+      },
+      {
+        "id": "A1RAGMqa3iI",
+        "title": "What Is God's Purpose in Choosing Israel?",
+        "verse": "Isaiah 43:10"
+      },
+      {
+        "id": "KG7M8qAHsdY",
+        "title": "Our History and the Future Through the Bible",
+        "verse": "Matthew 24:3"
+      },
+      {
+        "id": "-I4DKbntDTY",
+        "title": "What Is the End of Human History and God's Kingdom?",
+        "verse": "Revelation 20:4"
+      }
+    ]
+  },
+  "latest-sermon.copy-1": {
+    "page": "latest-sermon",
+    "label": "Heading — Latest Sermon",
+    "kind": "copy",
+    "value": "Latest Sermon"
+  },
+  "latest-sermon.copy-2": {
+    "page": "latest-sermon",
+    "label": "Text — The most recent sermon from Manila Central Church — PLWM",
+    "kind": "copy",
+    "value": "The most recent sermon from Manila Central Church — PLWM"
+  },
+  "latest-sermon.copy-3": {
+    "page": "latest-sermon",
+    "label": "Text — Watch Sunday sermons or the Christian Life Seminar series.",
+    "kind": "copy",
+    "value": "Watch Sunday sermons or the Christian Life Seminar series."
+  },
+  "latest-sermon.playlist": {
+    "page": "latest-sermon",
+    "label": "Latest sermon YouTube playlist ID",
+    "kind": "playlist",
+    "value": "PLT0Pgr_m_NoI2Y9-ACC5Je43gHaGHEyKK"
+  },
+  "sermons.title": {
+    "page": "sermons",
+    "label": "Page heading",
+    "kind": "copy",
+    "value": "Sermon"
+  },
+  "sermons.subtitle": {
+    "page": "sermons",
+    "label": "Page introduction",
+    "kind": "copy",
+    "value": "Messages from the Word of God — for the building up of the Church."
+  },
+  "sunday-sermon.title": {
+    "page": "sunday-sermon",
+    "label": "Page heading",
+    "kind": "copy",
+    "value": "Sunday Sermon"
+  },
+  "sunday-sermon.subtitle": {
+    "page": "sunday-sermon",
+    "label": "Page introduction",
+    "kind": "copy",
+    "value": "Messages preached every Sunday at Manila Central Church"
+  },
+  "christian-life.title": {
+    "page": "christian-life",
+    "label": "Page heading",
+    "kind": "copy",
+    "value": "Christian Life Seminar"
+  },
+  "christian-life.subtitle": {
+    "page": "christian-life",
+    "label": "Page introduction",
+    "kind": "copy",
+    "value": "Teachings on living a godly, Spirit-filled Christian life"
+  },
+  "christian-life.copy-1": {
+    "page": "christian-life",
+    "label": "Text — The Christian Life Seminar is a teaching series that helps believer",
+    "kind": "copy",
+    "value": "The Christian Life Seminar is a teaching series that helps believers understand what it means to live as a child of God — walking in the Spirit, growing in faith, and bearing fruit for His Kingdom."
+  },
+  "world-mission.title": {
+    "page": "world-mission",
+    "label": "Page heading",
+    "kind": "copy",
+    "value": "World Mission"
+  },
+  "world-mission.subtitle": {
+    "page": "world-mission",
+    "label": "Page introduction",
+    "kind": "copy",
+    "value": "Spreading the Gospel across every island of the Philippines and beyond"
+  },
+  "world-mission.copy-1": {
+    "page": "world-mission",
+    "label": "Text — \"I shall not die, but live, And declare the works of the LORD.\"",
+    "kind": "copy",
+    "value": "\"I shall not die, but live, And declare the works of the LORD.\""
+  },
+  "world-mission.copy-2": {
+    "page": "world-mission",
+    "label": "Text — Manila Central Church stands as the mother church of PLWM — the Phi",
+    "kind": "copy",
+    "value": "Manila Central Church stands as the mother church of PLWM — the Philippine Life Word Mission. Through decades of faithful ministry, we have grown to plant churches and establish mission branches across every region of the Philippines."
+  },
+  "branch-directory.title": {
+    "page": "branch-directory",
+    "label": "Page heading",
+    "kind": "copy",
+    "value": "Status of World Mission"
+  },
+  "branch-directory.subtitle": {
+    "page": "branch-directory",
+    "label": "Page introduction",
+    "kind": "copy",
+    "value": "PLWM Churches and Mission Branches across the Philippines — 2026"
+  },
+  "branch-directory.copy-1": {
+    "page": "branch-directory",
+    "label": "Text — For the complete list of all PLWM churches and mission branches, vi",
+    "kind": "copy",
+    "value": "For the complete list of all PLWM churches and mission branches, visit the PLWM International website."
+  },
+  "introduction.title": {
+    "page": "introduction",
+    "label": "Page heading",
+    "kind": "copy",
+    "value": "Welcome to Manila Central Church"
+  },
+  "introduction.subtitle": {
+    "page": "introduction",
+    "label": "Page introduction",
+    "kind": "copy",
+    "value": "The mother church of Philippine Life Word Mission (PLWM)"
+  },
+  "introduction.copy-1": {
+    "page": "introduction",
+    "label": "Heading — Three Core Commitments",
+    "kind": "copy",
+    "value": "Three Core Commitments"
+  },
+  "introduction.copy-2": {
+    "page": "introduction",
+    "label": "Text — Manila Central Church is the mother church of the Philippine Life W",
+    "kind": "copy",
+    "value": "Manila Central Church is the mother church of the Philippine Life Word Mission (PLWM) — a Gospel-centered, Bible-based mission organization with churches and mission branches across all major islands of the Philippines."
+  },
+  "beliefs.copy-1": {
+    "page": "beliefs",
+    "label": "Heading — What We Believe",
+    "kind": "copy",
+    "value": "What We Believe"
+  },
+  "beliefs.copy-2": {
+    "page": "beliefs",
+    "label": "Text — The doctrinal foundation of Manila Central Church — Philippine Life",
+    "kind": "copy",
+    "value": "The doctrinal foundation of Manila Central Church — Philippine Life Word Mission"
+  },
+  "beliefs.copy-3": {
+    "page": "beliefs",
+    "label": "Text — These are the core beliefs that form the doctrinal foundation of ou",
+    "kind": "copy",
+    "value": "These are the core beliefs that form the doctrinal foundation of our church, rooted in the Word of God and built on the Gospel of Jesus Christ."
+  },
+  "church-identity.title": {
+    "page": "church-identity",
+    "label": "Page heading",
+    "kind": "copy",
+    "value": "C.I — Church Identity"
+  },
+  "church-identity.subtitle": {
+    "page": "church-identity",
+    "label": "Page introduction",
+    "kind": "copy",
+    "value": "The identity and symbol of Manila Central Church — Philippine Life Word Mission"
+  },
+  "church-identity.copy-1": {
+    "page": "church-identity",
+    "label": "Heading — Philippine Life Word Mission",
+    "kind": "copy",
+    "value": "Philippine Life Word Mission"
+  },
+  "church-identity.copy-2": {
+    "page": "church-identity",
+    "label": "Text — Manila Central Church serves as the anchor and mother church of PLW",
+    "kind": "copy",
+    "value": "Manila Central Church serves as the anchor and mother church of PLWM in the Philippines, coordinating missions, training evangelists, and supporting the planting of churches across every region."
+  },
+  "church-identity.copy-3": {
+    "page": "church-identity",
+    "label": "Text — \"Declare his glory among the nations, his marvelous works among all",
+    "kind": "copy",
+    "value": "\"Declare his glory among the nations, his marvelous works among all the peoples.\""
+  },
+  "branch-directory.churches": {
+    "page": "branch-directory",
+    "label": "Churches",
+    "kind": "directory",
+    "value": [
+      {
+        "name": "Manila Central Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Naga Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Quezon City Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Cavite Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Ortigas Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Pili Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Subic Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Malolos Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Bani Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Tagkawayan Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Angat Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Lapidario Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Dasmariñas Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Palawan Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Calauan Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Ligao Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "San Jose Del Monte Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Bato Catanduanes Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Manila City Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Castillejos Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Kaylavay Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Davao Toril Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Siit Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Cebu Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Cagayan De Oro Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Tanauan Church (Taal Galilee Retreat Center)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Sultan Kudarat Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Malasiqui Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Iloilo Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Palawan Quezon Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Hilongos, Leyte Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Angeles Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Virac Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Dumaguete Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Cabiao Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Caloocan Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Sta. Magdalena Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Bagong Silang Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Santa Rosa Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Marilao Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Tambac Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Tanza Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "San Narciso Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Ilagan Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Tarlac Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Camalig Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Palawan Roxas Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Imus Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Ragay Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Sipocot Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Agno Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Sta. Cruz Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Valenzuela Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Baclaran Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Bacolod Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Pamplona Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "San Fabian Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Hagonoy Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Sta. Maria Church (Isabela)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Guinayangan Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Gigmoto Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Palawan Sta. Teresita Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Umingan Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Quezon City East Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Española Church (Palawan)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "San Rafael Church (Iloilo)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Ballesteros Church (Cagayan)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Antonino Church (Palawan)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Davao City Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Baybay Church (Leyte)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Burias Church (Masbate)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Tinambac Church (Naga)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Bataan Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Tablon Church (CDO)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Langkaan Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Calauag Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Capalonga Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Burgos Ilocos Sur Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "San Manuel Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Bocaue Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Abongan Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Tanatanaon Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Antipolo Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Panitan Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Iloilo City Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Sto. Nino Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Bacoor Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Gingoog City Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Apalit Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Sagay Bato Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Ramon Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Tondo Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Tagaytay Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Pandi Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Sual Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Baguio Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Iba Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Tubao Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Tumarbong Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Dumaran Island Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Legaspi Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Pasacao Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Tiaong Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Sibuyan Romblon Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Catubig Church (Northern Samar)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Mariveles Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Siaton Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Meycauayan Church",
+        "address": "",
+        "phone": "",
+        "url": ""
+      }
+    ]
+  },
+  "branch-directory.mission-branches": {
+    "page": "branch-directory",
+    "label": "Mission branches",
+    "kind": "directory",
+    "value": [
+      {
+        "name": "Gapan (Cabiao)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Iriga (Naga)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Daet (Sipocot)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Caramoan (Naga)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Talisay (Sipocot)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Concepcion (Angeles)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Carmen, Bohol (Cebu, Ortigas)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Pitogo (Cebu)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Rosario (Ortigas)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Lipa (Tanauan)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Lopez (Tagkawayan)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Capoocan (Ortigas)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Tacloban (Cebu)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Hitaasan (Imus)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "General Trias (Lapidario)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Indang (Tanza)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Dumangas (Iloilo)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Pozorrubio (Malasiqui)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Baco Oriental Mindoro (Ortigas)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Payao (Baclaran)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Ipil (Manila City)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Liloan (Cebu)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Simpocan (Palawan)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Bolinao (Bani)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Malatgao (Palawan)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Bataraza (Palawan)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Aborlan (Palawan)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Dumarao (Palawan)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Aparri (Ballesteros)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "DRT Area (Angat)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Bamban (Angeles)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Buenavista (Sta. Rosa)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Ternate (Cavite)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Cabangan (San Narciso)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Reina Mercedes (Isabela)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Talibon Bohol (Cebu)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Banilad (Kaylavay)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Lupi (Ragay)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "El Nido (Palawan)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Tubli Caramoan (Virac)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Hiyop Pandan (Virac)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Magsaysay (Davao)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Ocampo (Naga)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Tigaon (Pili)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Lobo (MCC)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Daan Bantayan (Cebu)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Calapan Mindoro (Tanauan)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Santa Rita Samar (Cavite)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "San Juan (San Fabian)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Benito Soliven (Ilagan)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Kabankalan (Bagong Silang)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Opol (CDO)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Luna (Ilagan)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Tiwi (Langkaan)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "T'Boli (Sto. Nino)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Calamba (Calauan)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Iniwaran (Burias)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "San Vicente (Abongan)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Medellin (Cebu)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      },
+      {
+        "name": "Gen. M. Natividad Nueva Ecija (Tarlac)",
+        "address": "",
+        "phone": "",
+        "url": ""
+      }
+    ]
+  },
+  "christian-life.videos": {
+    "page": "christian-life",
+    "label": "Christian Life videos",
+    "kind": "videos",
+    "value": [
+      {
+        "id": "Y08A1zp1QH8",
+        "title": "Christian Life Seminar — Sermon 1"
+      },
+      {
+        "id": "tkGdumFkYPk",
+        "title": "Christian Life Seminar — Sermon 2"
+      }
+    ]
+  },
+  "sunday-sermon.playlist": {
+    "page": "sunday-sermon",
+    "label": "Sunday sermon YouTube playlist ID",
+    "kind": "playlist",
+    "value": "PLT0Pgr_m_NoI2Y9-ACC5Je43gHaGHEyKK"
+  },
+  "home.hero-welcome": {
+    "page": "home",
+    "label": "Desktop welcome heading",
+    "kind": "copy",
+    "value": "Welcome to Our"
+  },
+  "home.hero-accent": {
+    "page": "home",
+    "label": "Desktop welcome accent",
+    "kind": "copy",
+    "value": "Church"
+  },
+  "beliefs.sections": {
+    "page": "beliefs",
+    "label": "Belief sections",
+    "kind": "beliefs",
+    "value": [
+      {
+        "title": "The Holy Bible",
+        "image": "/bible.webp",
+        "body": "The Old and New Testaments of the Bible are the complete word of God, and they are accurate and without error.\nThe 66 books of the Bible were written through God's revelation and the inspiration of the Holy Spirit.\nComplete knowledge of God is given only through the Bible.\nSalvation can only be obtained through the Bible."
+      },
+      {
+        "title": "God",
+        "image": "/god.webp",
+        "body": "God is spirit, self-existent, all-knowing, all-powerful, omnipresent, and one in essence.\nGod is supremely holy, righteous, perfectly loving, and merciful.\nGod is one in essence but exists in three persons: the Father, the Son, and the Holy Spirit.\nGod is the Creator, Sustainer, Provider, and Judge."
+      },
+      {
+        "title": "Jesus Christ",
+        "image": "/jesus.webp",
+        "body": "Jesus Christ is one of the persons of the Trinity and is God.\nJesus Christ, as the Son of God, came as a man and is the only mediator between God and humanity.\nJesus Christ bore the sins of the world and, through His death on the cross, achieved eternal atonement.\nJesus Christ rose from the dead three days after His crucifixion and ascended to heaven forty days later, where He lives as our mediator."
+      },
+      {
+        "title": "The Holy Spirit",
+        "image": "/hs.webp",
+        "body": "The Holy Spirit is one of the persons of the Trinity and is God.\nThe Holy Spirit convicts people of sin and gives new birth through the Word of God.\nThe Holy Spirit dwells in the hearts of believers and helps them grow in faith.\nThe Holy Spirit unites believers, building up the Church, which is the body of Christ."
+      },
+      {
+        "title": "Humans",
+        "image": "/humans.webp",
+        "body": "Humans were created in the image of God as spiritual beings for the purpose of glorifying God.\nGod gave humans free will, but Adam sinned by disobeying God's command.\nAll people will face death, and after that, there will be God's judgment."
+      },
+      {
+        "title": "Salvation",
+        "image": "/salvation.webp",
+        "body": "Salvation is by God's grace, not based on human actions, and can only be obtained through faith.\nRepentance, which leads to the forgiveness of sins, must precede salvation.\nOne is justified by faith.\nA person receives salvation by believing in Jesus Christ and through the forgiveness of sins.\nSalvation is certain, eternal, and complete.\nAfter salvation, one must live a sanctified life, becoming more like Christ.\nWhen Christ returns, Christians will be glorified."
+      },
+      {
+        "title": "Church",
+        "image": "/church.webp",
+        "body": "The Church is a spiritual, personal community of born-again Christians united by the Holy Spirit.\nThe Church is the body of Christ, and Christians are members of that body, each with their own role.\nGod provides His Word through the Church and helps believers grow in their faith.\nThe Church administers the sacraments as commanded by Jesus.\nThe Church should be devoted to the Word, prayer, fellowship, and evangelism."
+      },
+      {
+        "title": "The Millennial Kingdom & Eternal Kingdom",
+        "image": "/mk.png",
+        "body": "Christ, who returns to the earth, will reign over the world for a thousand years.\nBorn-again Christians will enjoy eternal life and blessedness with Christ in heaven."
+      }
+    ]
+  },
+  "home.gatherings": {
+    "page": "home",
+    "label": "Regular church gatherings",
+    "kind": "gatherings",
+    "value": [
+      {
+        "title": "Filipino Sunday Sermon Service",
+        "lang": "Filipino Service",
+        "time": "Sunday 9:30–11:10 AM",
+        "pastor": "Sr. Pastor Park Heung Soon",
+        "loc": "Main Hall (3rd Floor)"
+      },
+      {
+        "title": "Korean Sunday Sermon Service",
+        "lang": "Korean Service",
+        "time": "Sunday 2:00–4:00 PM",
+        "pastor": "Sr. Pastor Park Heung Soon",
+        "loc": "Medium Hall (2nd Floor)"
+      },
+      {
+        "title": "Wednesday Midweek Sermon",
+        "lang": "Midweek Service",
+        "time": "Wednesday 7:00–9:00 PM",
+        "pastor": "Pastor Jayson Rolusta",
+        "loc": "Main Hall (3rd Floor)"
+      },
+      {
+        "title": "HS & YAG Fellowships",
+        "lang": "Youth & Young Adults",
+        "time": "Saturday 2:00 PM & 7:00 PM",
+        "pastor": "Evg. Romnick Dadangue",
+        "loc": "Medium Hall (2nd Floor)"
+      }
+    ]
+  },
+  "world-mission.regional-directory": {
+    "page": "world-mission",
+    "label": "Mission regions",
+    "kind": "topics",
+    "value": [
+      {
+        "title": "Manila Region",
+        "body": "Metro Manila, Calabarzon, Cavite, Batangas",
+        "verse": ""
+      },
+      {
+        "title": "Visayas",
+        "body": "Cebu, Iloilo, Leyte, Samar, Bohol",
+        "verse": ""
+      },
+      {
+        "title": "Mindanao",
+        "body": "CDO, Davao, Cotabato, Sultan Kudarat",
+        "verse": ""
+      },
+      {
+        "title": "Palawan & Islands",
+        "body": "Palawan, Masbate, Catanduanes, Basilan",
+        "verse": ""
+      }
+    ]
+  }
+}

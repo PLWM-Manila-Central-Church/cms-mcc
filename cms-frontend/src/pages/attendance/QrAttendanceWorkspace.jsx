@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import axiosInstance from '../../api/axiosInstance';
 import { useAuth } from '../../context/AuthContext';
+import SeminarAttendancePanel from './SeminarAttendancePanel';
 import { useConfirmation } from '../../context/ConfirmationContext';
 import QrScannerDialog from '../../components/attendance/QrScannerDialog';
 import '../../components/attendance/qrAttendance.css';
@@ -690,6 +691,10 @@ export default function QrAttendanceWorkspace({ targetType: targetTypeProp, targ
         {sessions.length === 0 && targetType && targetId && !canConfigure && <div className="qr-muted-box">No QR attendance session has been created for this activity yet.</div>}
       </div>
 
+      {targetType === 'event' && targetId && ['System Admin', 'Registration Team', 'Pastor'].includes(user?.roleName) && (
+        <SeminarAttendancePanel eventId={targetId} onSetup={() => loadSessions().catch(() => setError('The session list could not be refreshed.'))}
+          onCheckedIn={(id) => { if (String(id) === String(sessionId)) loadSessionData(sessionId); }} />
+      )}
       {!loading && !sessionId && <div className="qr-muted-box" role="status">Select an attendance session to see its roster and check-in tools.</div>}
       {loading && sessionId && !session && <div className="qr-workspace-card qr-section" role="status">Loading the selected session…</div>}
 

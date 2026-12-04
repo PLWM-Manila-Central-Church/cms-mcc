@@ -2,6 +2,7 @@
 
 const eventsService = require("../services/events.service");
 const permissionCache = require("../helpers/permissionCache.helper");
+const { canSeeEvent } = require("../helpers/eventVisibility.helper");
 const { Event } = require("../models");
 
 exports.authorizeEventImageUpload = async (req, res, next) => {
@@ -10,8 +11,8 @@ exports.authorizeEventImageUpload = async (req, res, next) => {
     if (req.user?.roleName === "Ministry Leader" || req.user?.roleName === "Leader") {
       return res.status(403).json({ success: false, message: "This role cannot upload event images." });
     }
-    const event = await Event.findOne({ where: { id: req.params.id, is_deleted: 0 }, attributes: ["created_by"] });
-    if (!event) return res.status(404).json({ success: false, message: "Event not found" });
+    const event = await Event.findOne({ where: { id: req.params.id, is_deleted: 0 }, attributes: ["created_by", "lifecycle_status"] });
+    if (!event || !canSeeEvent(event, req.user)) return res.status(404).json({ success: false, message: "Event not found" });
     const permissions = await permissionCache.get(req.user.roleId);
     if (permissions.has("events:update")) return next();
     if (permissions.has("events:create")) {
@@ -56,7 +57,7 @@ exports.createEvent = async (req, res, next) => {
 exports.updateEvent = async (req, res, next) => {
   try {
     if (forbidMinistryLeaderEventManage(req, res)) return;
-    const result = await eventsService.updateEvent(req.params.id, req.body, req.user.userId);
+    const result = await eventsService.updateEvent(req.params.id, req.body, req.user.userId, req.user);
     res.json({ success: true, data: result });
   } catch (err) { next(err); }
 };
@@ -65,8 +66,16 @@ exports.updateEventStatus = async (req, res, next) => {
   try {
     if (forbidMinistryLeaderEventManage(req, res)) return;
     const { status } = req.body;
-    const result = await eventsService.updateEventStatus(req.params.id, status, req.user.userId);
+    const result = await eventsService.updateEventStatus(req.params.id, status, req.user.userId, req.user);
     res.json({ success: true, data: result });
+  } catch (err) { next(err); }
+};
+
+exports.publishEvent = async (req, res, next) => {
+  try {
+    if (forbidMinistryLeaderEventManage(req, res)) return;
+    const data = await eventsService.publishEvent(req.params.id, req.user);
+    res.json({ success: true, data });
   } catch (err) { next(err); }
 };
 
@@ -106,6 +115,7 @@ exports.getEventImage = async (req, res, next) => {
   try {
     const imageKey = await eventsService.getEventImageKey(req.params.id, {
       memberVisibleOnly: req.user?.roleName === "Member",
+      user: req.user,
     });
     await require("../middlewares/upload-s3").sendStoredFile(imageKey, res);
   } catch (err) { next(err); }

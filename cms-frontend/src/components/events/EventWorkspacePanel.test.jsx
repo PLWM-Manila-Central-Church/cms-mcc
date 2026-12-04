@@ -30,7 +30,7 @@ describe('EventWorkspacePanel', () => {
   test('renders financial reconciliation strip and switches across workspace tabs', async () => {
     render(<ConfirmationProvider><EventWorkspacePanel eventId={1} /></ConfirmationProvider>);
     await waitFor(() => expect(screen.getByText('Opening Praise')).toBeInTheDocument());
-    expect(screen.getByText('Logistics')).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: 'Logistics' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('tab', { name: /Budget & Advances/i }));
     expect(screen.getByText('Camp Budget')).toBeInTheDocument();

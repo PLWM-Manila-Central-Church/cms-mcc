@@ -29,6 +29,7 @@ const FinancialRecord = require("./FinancialRecord.model");
 const EventCategory = require("./EventCategory.model");
 const Event = require("./Event.model");
 const EventImageArchive = require("./EventImageArchive.model");
+const EventStaffAssignment = require("./EventStaffAssignment.model");
 const EventRegistration = require("./EventRegistration.model");
 const InventoryCategory = require("./InventoryCategory.model");
 const InventoryItem = require("./InventoryItem.model");
@@ -572,6 +573,7 @@ module.exports = {
   EventCategory,
   Event,
   EventImageArchive,
+  EventStaffAssignment,
   EventRegistration,
   InventoryCategory,
   InventoryItem,

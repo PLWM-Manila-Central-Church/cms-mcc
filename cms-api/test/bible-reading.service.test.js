@@ -4,8 +4,24 @@ jest.mock("../src/models", () => ({
   BibleReadingProgress: { findAll: jest.fn() },
   GroupMemoryVerse: { findAll: jest.fn() },
   Member: { findAll: jest.fn(), findByPk: jest.fn() },
+  BibleReadingPlan: { findByPk: jest.fn() },
+  BibleReadingProof: { findOne: jest.fn() },
   MinistryGroup: {},
   CellGroup: {},
+  AuditLog: {},
+  User: {},
+}));
+jest.mock("../src/services/bibleReadingYear.service", () => ({
+  manilaToday: () => "2026-11-30",
+  getPlan: jest.fn(async () => ({
+    year: 2026,
+    months: {
+      "2026-11": {
+        "2026-11-30": { day: "Mon", ot: "Rev 1", nt: "John 1", ps: "Ps 1" },
+      },
+    },
+  })),
+  getYearProgress: jest.fn(async () => ({ year_target: 1, year_completed: 1, proof: null })),
 }));
 
 const { Op } = require("sequelize");

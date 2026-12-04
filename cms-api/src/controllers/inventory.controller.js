@@ -141,7 +141,7 @@ exports.getAllCategories = async (req, res, next) => {
 
 exports.getRequestContexts = async (req, res, next) => {
   try {
-    const data = await inventoryService.getRequestContexts();
+    const data = await inventoryService.getRequestContexts(Number(req.query.eventId) || null);
     res.json({ success: true, data });
   } catch (err) {
     next(err);
@@ -246,12 +246,28 @@ exports.createRequest = async (req, res, next) => {
 exports.reviewRequest = async (req, res, next) => {
   try {
     if (forbidScopedInventoryManage(req, res)) return;
-    const { status, review_note } = req.body;
-    const data = await inventoryService.reviewRequest(req.params.id, status, req.user.userId, review_note);
+    const { status, review_note, rejection_reason } = req.body;
+    const data = await inventoryService.reviewRequest(req.params.id, status, req.user.userId, review_note, rejection_reason);
     res.json({ success: true, data });
   } catch (err) {
     next(err);
   }
+};
+
+exports.fulfillRequest = async (req, res, next) => {
+  try {
+    if (forbidScopedInventoryManage(req, res)) return;
+    const data = await inventoryService.fulfillRequest(req.params.id, req.body, req.user.userId);
+    res.json({ success: true, data });
+  } catch (error) { next(error); }
+};
+
+exports.releaseReservation = async (req, res, next) => {
+  try {
+    if (forbidScopedInventoryManage(req, res)) return;
+    const data = await inventoryService.releaseReservation(req.params.id, req.user.userId);
+    res.json({ success: true, data });
+  } catch (error) { next(error); }
 };
 
 exports.deleteRequest = async (req, res, next) => {

@@ -1,5 +1,6 @@
 import ResponsiveTable from '../../components/common/ResponsiveTable';
 import { useState, useEffect, useCallback } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import axiosInstance from '../../api/axiosInstance';
 import { useAuth } from '../../context/AuthContext';
 import { useConfirmation } from '../../context/ConfirmationContext';
@@ -10,6 +11,17 @@ import { apiErrorMessage } from '../../utils/apiErrorMessage';
 import { formatDate } from '../../utils/formatDate';
 import { createInventoryRequestKey } from '../../utils/inventoryRequestKey';
 import InventoryOperationsPanel from '../../components/inventory/InventoryOperationsPanel';
+import ModalDialog from '../../components/common/ModalDialog';
+
+const rejectionReasons = {
+  insufficient_stock: 'Insufficient stock',
+  unavailable_or_under_repair: 'Unavailable or under repair',
+  schedule_conflict: 'Schedule conflict',
+  incomplete_details: 'Incomplete details',
+  other: 'Other',
+};
+const fulfillmentLabels = { reserved: 'Reserved', issued: 'Issued', released: 'Reservation released' };
+const emptyRequest = { item_id: '', quantity: '', purpose: '', context_type: '', context_id: '' };
 
 const CONDITION_STYLE = {
   'Good':         { bg: '#f0fdf4', color: '#16a34a' },
@@ -40,16 +52,19 @@ const localDateTimeValue = () => {
 export default function InventoryPage() {
   const { hasPermission, user } = useAuth();
   const { confirm } = useConfirmation();
+  const [params, setParams] = useSearchParams();
+  const eventId = /^\d+$/.test(params.get('eventId') || '') ? params.get('eventId') : '';
+  const requestId = /^\d+$/.test(params.get('requestId') || '') ? params.get('requestId') : '';
   const scopedRequestOnly = ['Ministry Leader', 'Cell Group Leader', 'Group Leader', 'Leader'].includes(user?.roleName);
   const canCreate = hasPermission('inventory', 'create') && !scopedRequestOnly;
   const canUpdate = hasPermission('inventory', 'update') && !scopedRequestOnly;
   const canManage = canUpdate;
   const canDelete = hasPermission('inventory', 'delete') && !scopedRequestOnly;
-  const canRequest = !canManage;
+  const canRequest = hasPermission('inventory', 'read') && !['Pastor', 'Member'].includes(user?.roleName);
   const canViewReports = hasPermission('inventory', 'read') && !scopedRequestOnly;
   const canViewUsage = hasPermission('inventory', 'read') && !scopedRequestOnly;
 
-  const [tab, setTab] = useState('items'); // items | requests | usage | reports
+  const [tab, setTab] = useState(eventId || requestId ? 'requests' : 'items');
 
   // ── Items state ───────────────────────────────────────────
   const [items, setItems]           = useState([]);
@@ -103,13 +118,19 @@ export default function InventoryPage() {
   const [usageFormError, setUsageFormError] = useState('');
 
   // ── Request form ──────────────────────────────────────────
-  const [showReqForm, setShowReqForm] = useState(false);
-  const [reqForm, setReqForm]         = useState({ item_id: '', quantity: '', purpose: '', context_type: '', context_id: '' });
+  const [showReqForm, setShowReqForm] = useState(Boolean(eventId && canRequest));
+  const [reqForm, setReqForm]         = useState(eventId ? { ...emptyRequest, context_type: 'event', context_id: eventId } : emptyRequest);
   const [requestKey, setRequestKey]   = useState(createInventoryRequestKey);
   const [requestContexts, setRequestContexts] = useState({ events: [], services: [], ministries: [] });
   const [savingReq, setSavingReq]     = useState(false);
   const [reqFormErr, setReqFormErr]   = useState('');
   const [reviewDialog, setReviewDialog] = useState(null);
+  const [requestItems, setRequestItems] = useState([]);
+  const [focusedRequest, setFocusedRequest] = useState(null);
+  const [reviewReason, setReviewReason] = useState('');
+  const [issueDialog, setIssueDialog] = useState(null);
+  const [issueForm, setIssueForm] = useState({ borrower_name: '', due_return_date: '' });
+  const [issueError, setIssueError] = useState('');
   const [reviewNote, setReviewNote] = useState('');
   const [reviewError, setReviewError] = useState('');
   const [savingReview, setSavingReview] = useState(false);
@@ -130,12 +151,12 @@ export default function InventoryPage() {
 
   const fetchRequestContexts = useCallback(async () => {
     try {
-      const res = await axiosInstance.get('/inventory/request-contexts');
+      const res = await axiosInstance.get('/inventory/request-contexts', { params: eventId ? { eventId } : {} });
       setRequestContexts(res.data.data || { events: [], services: [], ministries: [] });
     } catch {
       setRequestContexts({ events: [], services: [], ministries: [] });
     }
-  }, []);
+  }, [eventId]);
 
   const fetchItems = useCallback(async () => {
     setLoadingItems(true); setItemError('');
@@ -265,6 +286,29 @@ export default function InventoryPage() {
 
   useEffect(() => { fetchCategories(); }, [fetchCategories]);
   useEffect(() => { fetchRequestContexts(); }, [fetchRequestContexts]);
+  useEffect(() => {
+    if (eventId || requestId) setTab('requests');
+    if (eventId && canRequest) {
+      setShowReqForm(true);
+      setReqForm({ ...emptyRequest, context_type: 'event', context_id: eventId });
+    }
+  }, [eventId, requestId, canRequest]);
+  useEffect(() => {
+    if (!requestId) { setFocusedRequest(null); return; }
+    let current = true;
+    axiosInstance.get('/inventory/requests/' + requestId)
+      .then(({ data }) => { if (current) setFocusedRequest(data.data); })
+      .catch(error => { if (current) setReqError(apiErrorMessage(error, 'Could not open this request.')); });
+    return () => { current = false; };
+  }, [requestId]);
+  useEffect(() => {
+    if (!showReqForm) return;
+    let current = true;
+    axiosInstance.get('/inventory/items/options')
+      .then(({ data }) => { if (current) setRequestItems(data.data || []); })
+      .catch(error => { if (current) setReqFormErr(apiErrorMessage(error, 'Could not load inventory items.')); });
+    return () => { current = false; };
+  }, [showReqForm]);
   useEffect(() => { if (tab === 'items') fetchItems(); }, [tab, fetchItems]);
   useEffect(() => { if (tab === 'requests') fetchRequests(); }, [tab, fetchRequests]);
   useEffect(() => { if (tab === 'usage' && canViewUsage) fetchUsages(1); }, [tab, canViewUsage, fetchUsages]);
@@ -317,6 +361,7 @@ export default function InventoryPage() {
 
   const openRejectDialog = (request) => {
     setReviewDialog(request);
+    setReviewReason('');
     setReviewNote('');
     setReviewError('');
   };
@@ -328,16 +373,19 @@ export default function InventoryPage() {
     setReviewError('');
   };
 
-  const handleReviewRequest = async (id, status, note = null) => {
+  const handleReviewRequest = async (id, status, note = null, reason = '') => {
     setSavingReview(true);
     setReviewError('');
     try {
-      await axiosInstance.patch(`/inventory/requests/${id}/review`, { status, review_note: note });
+      const { data } = await axiosInstance.patch(`/inventory/requests/${id}/review`, {
+        status, review_note: note, ...(reason ? { rejection_reason: reason } : {}),
+      });
+      if (requestId === String(id)) setFocusedRequest(data.data);
       if (status === 'rejected') {
         setReviewDialog(null);
         setReviewNote('');
       }
-      await fetchRequests();
+      await Promise.all([fetchRequests(), fetchItems()]);
     } catch (err) {
       const message = apiErrorMessage(err, 'Failed to review request.');
       if (status === 'rejected') setReviewError(message);
@@ -349,8 +397,45 @@ export default function InventoryPage() {
 
   const handleRejectSubmit = async (event) => {
     event.preventDefault();
-    if (!reviewDialog) return;
-    await handleReviewRequest(reviewDialog.id, 'rejected', reviewNote.trim() || null);
+    if (!reviewDialog || !reviewReason || (reviewReason === 'other' && !reviewNote.trim())) return;
+    await handleReviewRequest(reviewDialog.id, 'rejected', reviewNote.trim() || null, reviewReason);
+  };
+
+  const clearRequestTarget = () => {
+    if (!eventId && !requestId) return;
+    setParams(current => {
+      const next = new URLSearchParams(current);
+      next.delete('eventId');
+      next.delete('requestId');
+      return next;
+    }, { replace: true });
+  };
+
+  const openIssue = (request) => {
+    setIssueDialog(request);
+    setIssueForm({ borrower_name: '', due_return_date: '' });
+    setIssueError('');
+  };
+
+  const updateFulfillment = async (request, action, payload = {}) => {
+    setSavingReview(true);
+    setIssueError('');
+    try {
+      const { data } = await axiosInstance.post('/inventory/requests/' + request.id + '/' + action, payload);
+      if (requestId === String(request.id)) setFocusedRequest(data.data);
+      setIssueDialog(null);
+      await Promise.all([fetchRequests(), fetchItems()]);
+    } catch (error) {
+      const message = apiErrorMessage(error, 'Could not update this request.');
+      if (action === 'fulfill') setIssueError(message);
+      else setReqError(message);
+    } finally { setSavingReview(false); }
+  };
+
+  const releaseReservation = async (request) => {
+    if (await confirm({ title: 'Release reservation?', message: 'The reserved stock will be available for other requests.', confirmLabel: 'Release reservation' })) {
+      await updateFulfillment(request, 'release');
+    }
   };
 
   const handleSubmitRequest = async (e) => {
@@ -362,13 +447,15 @@ export default function InventoryPage() {
         item_id: Number(reqForm.item_id), quantity: parseInt(reqForm.quantity, 10), purpose: reqForm.purpose, request_key: requestKey, ...contextPayload,
       });
       setShowReqForm(false);
-      setReqForm({ item_id: '', quantity: '', purpose: '', context_type: '', context_id: '' });
+      clearRequestTarget();
+      setReqForm(emptyRequest);
       setRequestKey(createInventoryRequestKey());
       fetchRequests();
     } catch (err) { setReqFormErr(apiErrorMessage(err, 'Failed to submit request.')); }
     finally { setSavingReq(false); }
   };
 
+  const visibleRequests = focusedRequest ? [focusedRequest] : (canManage ? requests : myRequests);
   const isLowStock = (item) => item.status === 'Low Stock' || item.status === 'Out of Stock';
   const getFormAvailability = () => {
     if (itemForm.status === 'Under Repair') return 'Under Repair';
@@ -574,26 +661,27 @@ export default function InventoryPage() {
       {/* ── REQUESTS TAB ───────────────────────────────────── */}
       {tab === 'requests' && (
         <>
-          {/* Non-admin request form */}
-          {!canManage && showReqForm && (
+          {focusedRequest && <button className="mcc-btn-secondary" onClick={clearRequestTarget}>Back to all requests</button>}
+          {canRequest && showReqForm && (
             <div style={s.formCard}>
               <h3 style={s.formTitle}>Request an Item</h3>
               {reqFormErr && <div style={s.errorBox}>{reqFormErr}</div>}
               <form onSubmit={handleSubmitRequest} style={s.form}>
                 <div style={s.formRow}>
                   <div style={{ ...s.field, flex: 2 }}>
-                    <label style={s.label}>Item *</label>
-                    <select value={reqForm.item_id} onChange={e => updateRequestField('item_id', e.target.value)} required style={s.select}>
+                    <label htmlFor="inventory-request-item" style={s.label}>Item *</label>
+                    <select id="inventory-request-item" value={reqForm.item_id} onChange={e => updateRequestField('item_id', e.target.value)} required style={s.select}>
                       <option value="">— Select Item —</option>
-                      {items.map(item => {
-                        const unavailable = item.status === 'Under Repair' || item.status === 'Out of Stock' || Number(item.quantity) <= 0;
-                        return <option key={item.id} value={item.id} disabled={unavailable}>{item.name} ({item.status === 'Under Repair' || item.status === 'Out of Stock' ? item.status : `${item.quantity} ${item.unit || 'available'}`})</option>;
+                      {requestItems.map(item => {
+                        const available = Math.max(0, Number(item.quantity) - Number(item.reserved_quantity || 0));
+                        const unavailable = item.status === 'Under Repair' || available <= 0;
+                        return <option key={item.id} value={item.id} disabled={unavailable}>{item.name} ({item.status === 'Under Repair' ? item.status : `${available} ${item.unit || 'available'}`})</option>;
                       })}
                     </select>
                   </div>
                   <div style={s.field}>
-                    <label style={s.label}>Quantity *</label>
-                    <input type="number" min="1" value={reqForm.quantity}
+                    <label htmlFor="inventory-request-quantity" style={s.label}>Quantity *</label>
+                    <input id="inventory-request-quantity" type="number" min="1" value={reqForm.quantity}
                       onKeyDown={blockInvalidIntegerKeys}
                       onChange={e => updateRequestField('quantity', sanitizeWholeNumber(e.target.value, { maxLength: 6 }))} required style={s.input} />
                   </div>
@@ -618,12 +706,12 @@ export default function InventoryPage() {
                   })()}
                 </div>
                 <div style={s.field}>
-                  <label style={s.label}>Purpose</label>
-                  <input value={reqForm.purpose} onChange={e => updateRequestField('purpose', e.target.value)}
+                  <label htmlFor="inventory-request-purpose" style={s.label}>Purpose</label>
+                  <input id="inventory-request-purpose" value={reqForm.purpose} onChange={e => updateRequestField('purpose', e.target.value)}
                     placeholder="What is this for?" style={s.input} />
                 </div>
                 <div style={s.formActions}>
-                    <button type="button" disabled={savingReq} onClick={() => { setShowReqForm(false); setReqForm({ item_id: '', quantity: '', purpose: '', context_type: '', context_id: '' }); setReqFormErr(''); setRequestKey(createInventoryRequestKey()); }} style={s.cancelBtn}>Cancel</button>
+                    <button type="button" disabled={savingReq} onClick={() => { setShowReqForm(false); clearRequestTarget(); setReqForm(emptyRequest); setReqFormErr(''); setRequestKey(createInventoryRequestKey()); }} style={s.cancelBtn}>Cancel</button>
                   <button type="submit" disabled={savingReq} style={{ ...s.submitBtn, opacity: savingReq ? 0.7 : 1 }}>
                     {savingReq ? 'Submitting...' : 'Submit Request'}
                   </button>
@@ -663,9 +751,9 @@ export default function InventoryPage() {
               <tbody>
                 {loadingReqs ? (
                   <tr><td colSpan={8} style={s.centerCell}>Loading...</td></tr>
-                ) : (canManage ? requests : myRequests).length === 0 ? (
+                ) : visibleRequests.length === 0 ? (
                   <tr><td colSpan={8} style={s.centerCell}>No requests found.</td></tr>
-                ) : (canManage ? requests : myRequests).map((r, i) => {
+                ) : visibleRequests.map((r, i) => {
                   const stStyle = STATUS_STYLE[r.status] || STATUS_STYLE.pending;
                   return (
                     <tr key={r.id}
@@ -678,12 +766,13 @@ export default function InventoryPage() {
                       <td style={s.td}>{r.quantity} {r.item?.unit || ''}</td>
                       <td style={{ ...s.td, color: 'var(--mcc-secondary, #52647a)', fontSize: '13px' }}>
                         <div>{r.purpose || '—'}</div>
+                        {r.rejection_reason && <small style={{ display: 'block' }}>{rejectionReasons[r.rejection_reason]}</small>}
                         {(r.event || r.service || r.ministryRole) && <small style={{ color: '#005599' }}>{r.event ? `Event: ${r.event.title}` : r.service ? `Service: ${r.service.title}` : `Ministry: ${r.ministryRole.name}`}</small>}
                         {r.review_note && <small style={{ display: 'block', marginTop: '4px', color: 'var(--mcc-secondary, #52647a)' }}>Review note: {r.review_note}</small>}
                       </td>
                       <td style={s.td}>
                         <span style={{ ...s.badge, background: stStyle.bg, color: stStyle.color }}>
-                          {r.status.charAt(0).toUpperCase() + r.status.slice(1)}
+                          {fulfillmentLabels[r.fulfillment_state] || r.status.charAt(0).toUpperCase() + r.status.slice(1)}
                         </span>
                       </td>
                       <td style={{ ...s.td, color: 'var(--mcc-secondary, #52647a)', fontSize: '13px' }}>
@@ -693,11 +782,15 @@ export default function InventoryPage() {
                         <td style={s.td}>
                           {r.status === 'pending' && (
                             <div style={s.actions}>
-                              <button onClick={() => handleReviewRequest(r.id, 'approved')} style={s.approveBtn}>Approve</button>
+                              <button disabled={savingReview} onClick={() => handleReviewRequest(r.id, 'approved')} className="mcc-btn-secondary">Approve and reserve</button>
                               <button onClick={() => openRejectDialog(r)} style={s.rejectBtn}>Reject</button>
                             </div>
                           )}
-                          {r.status !== 'pending' && (
+                          {r.fulfillment_state === 'reserved' && <div style={s.actions}>
+                            <button className="mcc-btn-primary" disabled={savingReview} onClick={() => openIssue(r)}>{r.item?.item_type === 'consumable' ? 'Issue' : 'Check out'}</button>
+                            <button className="mcc-btn-secondary" disabled={savingReview} onClick={() => releaseReservation(r)}>Release</button>
+                          </div>}
+                          {r.status !== 'pending' && r.fulfillment_state !== 'reserved' && (
                             <span style={{ fontSize: '12px', color: '#94a3b8' }}>
                               by {r.reviewedByUser?.email || r.reviewedBy?.email || '—'}
                             </span>
@@ -870,45 +963,51 @@ export default function InventoryPage() {
         />
       )}
 
-      {reviewDialog && (
-        <div style={s.reviewOverlay}>
-          <section
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="inventory-reject-title"
-            aria-describedby="inventory-reject-description"
-            style={s.reviewDialog}
-          >
-            <h2 id="inventory-reject-title" style={s.reviewTitle}>Reject inventory request</h2>
-            <p id="inventory-reject-description" style={s.reviewDescription}>
-              Reject the request for <strong>{reviewDialog.item?.name || `Item #${reviewDialog.item_id}`}</strong>? The requester will see it as rejected.
-            </p>
-            <form onSubmit={handleRejectSubmit} style={s.form}>
-              <div style={s.field}>
-                <label htmlFor="inventory-rejection-note" style={s.label}>Reason for rejection (optional)</label>
-                <textarea
-                  id="inventory-rejection-note"
-                  value={reviewNote}
-                  onChange={(event) => setReviewNote(event.target.value)}
-                  maxLength={1000}
-                  rows={4}
-                  autoFocus
-                  placeholder="Add a short explanation for the requester."
-                  style={s.reviewTextarea}
-                />
-                <small style={s.reviewHint}>{reviewNote.length}/1000 characters</small>
-              </div>
-              {reviewError && <div role="alert" style={s.errorBox}>{reviewError}</div>}
-              <div style={s.formActions}>
-                <button type="button" onClick={closeRejectDialog} disabled={savingReview} style={s.cancelBtn}>Cancel</button>
-                <button type="submit" disabled={savingReview} style={{ ...s.rejectBtn, opacity: savingReview ? 0.7 : 1 }}>
-                  {savingReview ? 'Rejecting…' : 'Reject request'}
-                </button>
-              </div>
-            </form>
-          </section>
-        </div>
-      )}
+      <ModalDialog open={Boolean(reviewDialog)} onClose={closeRejectDialog} title="Reject inventory request" maxWidth={520}>
+        <form onSubmit={handleRejectSubmit} style={s.form}>
+          <p>The requester will see the reason and any note.</p>
+          <div style={s.field}>
+            <label htmlFor="inventory-reject-reason">Reason</label>
+            <select id="inventory-reject-reason" required value={reviewReason} onChange={event => setReviewReason(event.target.value)} style={s.select}>
+              <option value="">Select a reason</option>
+              {Object.entries(rejectionReasons).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
+          </div>
+          <div style={s.field}>
+            <label htmlFor="inventory-reject-note">{reviewReason === 'other' ? 'Explanation' : 'Note (optional)'}</label>
+            <textarea id="inventory-reject-note" value={reviewNote} onChange={event => setReviewNote(event.target.value)} maxLength={500} rows={3}
+              required={reviewReason === 'other'} style={s.reviewTextarea} />
+          </div>
+          {reviewError && <p role="alert" style={s.errorBox}>{reviewError}</p>}
+          <div style={s.formActions}>
+            <button type="button" onClick={closeRejectDialog} disabled={savingReview} className="mcc-btn-secondary">Cancel</button>
+            <button type="submit" disabled={savingReview || !reviewReason || (reviewReason === 'other' && !reviewNote.trim())} style={s.rejectBtn}>
+              {savingReview ? 'Rejecting…' : 'Reject request'}
+            </button>
+          </div>
+        </form>
+      </ModalDialog>
+      <ModalDialog open={Boolean(issueDialog)} onClose={() => !savingReview && setIssueDialog(null)}
+        title={issueDialog?.item?.item_type === 'consumable' ? 'Issue reserved stock' : 'Check out reserved equipment'} maxWidth={520}>
+        <form onSubmit={event => { event.preventDefault(); updateFulfillment(issueDialog, 'fulfill', issueDialog?.item?.item_type === 'consumable' ? {} : issueForm); }} style={s.form}>
+          <p>{issueDialog?.quantity} × {issueDialog?.item?.name}</p>
+          {issueDialog?.item?.item_type !== 'consumable' && <>
+            <label style={s.field}>Borrower name
+              <input required maxLength={150} value={issueForm.borrower_name} style={s.input}
+                onChange={event => setIssueForm(current => ({ ...current, borrower_name: event.target.value }))} />
+            </label>
+            <label style={s.field}>Return date
+              <input required type="date" value={issueForm.due_return_date} style={s.input}
+                onChange={event => setIssueForm(current => ({ ...current, due_return_date: event.target.value }))} />
+            </label>
+          </>}
+          {issueError && <p role="alert" style={s.errorBox}>{issueError}</p>}
+          <div style={s.formActions}>
+            <button type="button" className="mcc-btn-secondary" disabled={savingReview} onClick={() => setIssueDialog(null)}>Cancel</button>
+            <button className="mcc-btn-primary" disabled={savingReview} type="submit">{savingReview ? 'Saving…' : 'Confirm'}</button>
+          </div>
+        </form>
+      </ModalDialog>
       <style>{`
         /* ── Responsive tables ── */
         table { width: 100%; border-collapse: collapse; }
@@ -983,10 +1082,5 @@ const s = {
   reportRow:    { display: 'flex', justifyContent: 'space-between', gap: '12px', padding: '9px 0', borderTop: '1px solid #f1f5f9', color: '#475569', fontSize: '14px' },
   statusDot:    { display: 'inline-block', width: '8px', height: '8px', borderRadius: '50%', marginRight: '8px' },
   reportGenerated: { margin: 0, color: '#94a3b8', fontSize: '12px' },
-  reviewOverlay: { position: 'fixed', inset: 0, zIndex: 1200, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px', background: 'rgba(15, 23, 42, 0.48)' },
-  reviewDialog: { width: '100%', maxWidth: '520px', padding: '24px', borderRadius: 'var(--mcc-radius, 16px)', background: 'var(--mcc-surface, #fff)', boxShadow: '0 20px 48px rgba(15, 23, 42, 0.22)' },
-  reviewTitle: { margin: '0 0 8px', color: 'var(--mcc-ink, #0f172a)', fontSize: '18px', fontWeight: '700' },
-  reviewDescription: { margin: '0 0 18px', color: '#475569', fontSize: '14px', lineHeight: 1.5 },
   reviewTextarea: { minHeight: '104px', padding: '10px 12px', font: 'inherit', fontSize: '14px', border: '1.5px solid #d1d5db', borderRadius: '8px', resize: 'vertical' },
-  reviewHint: { color: 'var(--mcc-secondary, #52647a)', fontSize: '12px', textAlign: 'right' },
 };

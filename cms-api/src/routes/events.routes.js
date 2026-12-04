@@ -38,6 +38,7 @@ router.get("/:id", auth, authorize("events", "read"),   ctrl.getEventById);
 router.post("/",   auth, authorize("events", "create"), validate(createEventSchema),       ctrl.createEvent);
 router.put("/:id", auth, authorize("events", "update"), validate(updateEventSchema),       ctrl.updateEvent);
 router.patch("/:id/status", auth, authorize("events", "update"), validate(updateEventStatusSchema), ctrl.updateEventStatus);
+router.post("/:id/publish", auth, authorize("events", "update"), ctrl.publishEvent);
 router.patch("/:id/archive", auth, authorize("events", "delete"), ctrl.archiveEvent);
 
 // ── Event Registrations ──────────────────────────────────────

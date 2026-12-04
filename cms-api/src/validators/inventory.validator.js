@@ -42,7 +42,28 @@ exports.createRequestSchema = Joi.object({
 
 exports.reviewRequestSchema = Joi.object({
   status:      Joi.string().valid("approved", "rejected").required(),
-  review_note: Joi.string().max(500).allow(null, "").optional(),
+  rejection_reason: Joi.when("status", {
+    is: "rejected",
+    then: Joi.string().valid(...require("../helpers/inventoryAvailability.helper").rejectionReasons).required(),
+    otherwise: Joi.forbidden(),
+  }),
+  review_note: Joi.when("rejection_reason", {
+    is: "other",
+    then: Joi.string().trim().min(1).max(500).required(),
+    otherwise: Joi.string().trim().max(500).allow(null, "").optional(),
+  }),
+});
+
+exports.fulfillRequestSchema = Joi.object({
+  borrower_name: Joi.string().trim().max(150).allow("", null).optional(),
+  due_return_date: Joi.string().isoDate().allow("", null).optional(),
+});
+
+exports.returnBorrowingSchema = Joi.object({
+  quantity_returned: Joi.number().integer().positive().required(),
+  return_condition: Joi.string().valid("Good", "Fair", "Poor", "Damaged", "Lost").default("Good"),
+  return_key: Joi.string().trim().min(8).max(64).pattern(/^[A-Za-z0-9-]+$/).optional(),
+  notes: Joi.string().trim().max(1000).allow(null, "").optional(),
 });
 
 exports.createUsageSchema = Joi.object({

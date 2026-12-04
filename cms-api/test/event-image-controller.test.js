@@ -17,13 +17,13 @@ describe("event image visibility rules", () => {
   test("limits Member images to currently visible Upcoming and Ongoing events", async () => {
     await eventsController.getEventImage({ params: { id: "18" }, user: { roleName: "Member" } }, {}, jest.fn());
 
-    expect(eventsService.getEventImageKey).toHaveBeenCalledWith("18", { memberVisibleOnly: true });
+    expect(eventsService.getEventImageKey).toHaveBeenCalledWith("18", { memberVisibleOnly: true, user: { roleName: "Member" } });
     expect(uploadStorage.sendStoredFile).toHaveBeenCalledWith("event-images/18/poster.jpg", {});
   });
 
   test("keeps staff event-image visibility under the existing event permission", async () => {
     await eventsController.getEventImage({ params: { id: "18" }, user: { roleName: "Pastor" } }, {}, jest.fn());
 
-    expect(eventsService.getEventImageKey).toHaveBeenCalledWith("18", { memberVisibleOnly: false });
+    expect(eventsService.getEventImageKey).toHaveBeenCalledWith("18", { memberVisibleOnly: false, user: { roleName: "Pastor" } });
   });
 });

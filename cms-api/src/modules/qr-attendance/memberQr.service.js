@@ -5,6 +5,7 @@ const { Event, Member } = require("../../models");
 const { EventAttendance, MemberQrCredential, QrAttendanceSession, sequelize } = require("./models");
 const { createPublicId, formatQrPayload } = require("./qrPayload");
 const { writeQrAudit } = require("./audit");
+const dateOnlyInTimezone = require("../../helpers/dateOnlyInTimezone");
 
 const getCurrentMember = async (memberId, transaction, lock = false) => {
   const member = await Member.findByPk(memberId, {
@@ -160,7 +161,7 @@ const getEventAttendanceHistory = async (memberId) => {
     event_id: record.session?.event?.id,
     event_title: record.session?.event?.title || record.session?.title || "Event",
     session_title: record.session?.title,
-    date: record.session?.event?.start_date || record.session?.starts_at || null,
+    date: record.session?.starts_at ? dateOnlyInTimezone(new Date(record.session.starts_at)) : record.session?.event?.start_date || null,
     check_in_time: record.checked_in_at,
     check_in_method: record.check_in_method,
     status: record.voided_at ? "Voided" : "Present",

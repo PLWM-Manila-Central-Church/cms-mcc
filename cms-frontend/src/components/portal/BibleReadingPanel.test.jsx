@@ -2,8 +2,8 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { beforeEach, expect, test, vi } from 'vitest';
 import BibleReadingPanel from './BibleReadingPanel';
 
-const state = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn() }));
-vi.mock('../../api/axiosInstance', () => ({ default: { get: state.get, post: state.post } }));
+const state = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), put: vi.fn() }));
+vi.mock('../../api/axiosInstance', () => ({ default: { get: state.get, post: state.post, put: state.put } }));
 
 const colors = {
   surface: '#fff', surfaceAlt: '#f8fafc', border: '#e2e8f0', borderL: '#f1f5f9',
@@ -36,19 +36,21 @@ const monthFixture = {
 beforeEach(() => {
   state.get.mockReset();
   state.post.mockReset();
+  state.put.mockReset();
   state.get.mockResolvedValue({ data: { data: monthFixture } });
   state.post.mockResolvedValue({ data: { data: { completed: true } } });
+  state.put.mockResolvedValue({ data: { data: { completed: true, year_target: 31, year_completed: 2, proof: null } } });
 });
 
 test('shows the next Sunday memory verse for the member group', async () => {
-  render(<BibleReadingPanel c={colors} f={fonts} labels={{}} />);
+  render(<BibleReadingPanel c={colors} f={fonts} labels={{}} initialMonth="2026-03" />);
   expect(await screen.findByText('For God so loved the world.')).toBeInTheDocument();
   expect(screen.getByText('John 3:16')).toBeInTheDocument();
   expect(screen.getByText(/Choir · Sunday, Mar 8/)).toBeInTheDocument();
 });
 
 test('shows the day readings and marks the selected day as read', async () => {
-  render(<BibleReadingPanel c={colors} f={fonts} labels={{}} />);
+  render(<BibleReadingPanel c={colors} f={fonts} labels={{}} initialMonth="2026-03" />);
   const done = await screen.findByRole('gridcell', { name: '2026-03-01, completed' });
   expect(done).toBeInTheDocument();
 
@@ -57,7 +59,7 @@ test('shows the day readings and marks the selected day as read', async () => {
   expect(within(dialog).getByText('Mark 2')).toBeInTheDocument();
 
   fireEvent.click(within(dialog).getByRole('button', { name: 'Mark as read' }));
-  await waitFor(() => expect(state.post).toHaveBeenCalledWith('/member-portal/bible-reading/2026-03-02'));
+  await waitFor(() => expect(state.put).toHaveBeenCalledWith('/member-portal/bible-reading/2026-03-02', { completed: true }));
 });
 
 test('explains an unpublished day and keeps future days unmarkable', async () => {
@@ -69,7 +71,7 @@ test('explains an unpublished day and keeps future days unmarkable', async () =>
       { date: '2026-04-01', day: 'Wed', ot: 'Judg 1', nt: 'Luke 1', ps: 'Ps 90', placeholder: false },
     ],
   } } });
-  render(<BibleReadingPanel c={colors} f={fonts} labels={{}} />);
+  render(<BibleReadingPanel c={colors} f={fonts} labels={{}} initialMonth="2026-03" />);
 
   fireEvent.click(await screen.findByRole('gridcell', { name: '2026-03-09' }));
   let dialog = screen.getByRole('dialog', { name: 'Monday, March 9, 2026' });
@@ -88,7 +90,7 @@ test('explains that the month is not published yet instead of showing a blank gr
     days: [{ date: '2026-08-01', day: 'Sat', ot: null, nt: null, ps: null, placeholder: true }],
     memoryVerse: { latestSunday: '2026-03-01', upcomingSunday: '2026-03-08', verse: null, thisSundayVerse: null },
   } } });
-  render(<BibleReadingPanel c={colors} f={fonts} labels={{}} />);
+  render(<BibleReadingPanel c={colors} f={fonts} labels={{}} initialMonth="2026-08" />);
   expect(await screen.findByText(/has not been published yet/)).toBeInTheDocument();
   expect(screen.queryByRole('gridcell')).not.toBeInTheDocument();
 });

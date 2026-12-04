@@ -8,6 +8,8 @@ import { timeAgo } from '../../utils/timeAgo';
 import MonoIcon from '../common/MonoIcon';
 import IconActionButton from '../common/IconActionButton';
 import { getRoleWorkspace } from '../../utils/roleWorkspace';
+import { notificationDestination } from '../../utils/notificationDestination';
+import { hasMemberPortal } from '../../utils/roleAccess';
 
 const TYPE_ICON = {
   info:    { icon: 'file', bg: '#eff6ff', dot: '#3b82f6' },
@@ -132,36 +134,11 @@ export default function Header({ sidebarWidth, isMobile = false, isTablet = fals
   // Task 4.6 — deep-link navigation on notification click
   const handleNotifClick = (n) => {
     if (!n.is_read) markOne(n.id);
-    if (!n.reference_id || !n.reference_type) return;
+    const personal = ['attendance', 'bible_reading_proof'].includes(n.reference_type) && hasMemberPortal(user);
+    const destination = notificationDestination(n, user?.roleName, personal);
+    if (!destination) return;
     setPanelOpen(false);
-    switch (n.reference_type) {
-      case 'follow_up':
-        if (user?.roleName !== 'Member') navigate('/outreach?case=' + n.reference_id);
-        break;
-      case 'service':
-        if (user?.roleName === 'Member') {
-          navigate('/portal?tab=events');
-        } else {
-          navigate('/services');
-        }
-        break;
-      case 'event':
-        if (user?.roleName === 'Member') {
-          navigate('/portal?tab=events');
-        } else {
-          navigate(`/events/${n.reference_id}`);
-        }
-        break;
-      case 'ministry_invite':
-        if (user?.roleName === 'Member') {
-          navigate('/portal?tab=events');
-        } else {
-          navigate(`/events/${n.reference_id}`);
-        }
-        break;
-      default:
-        break;
-    }
+    navigate(destination);
   };
 
   const handleLogout = async () => { await logout(); navigate('/login'); };

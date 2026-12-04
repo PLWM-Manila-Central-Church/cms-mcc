@@ -7,12 +7,18 @@ const auditLog     = require("../helpers/auditLog.helper");
 const logger       = require("../helpers/logger");
 const notifService = require("./notifications.service");
 const AppError = require("../helpers/AppError");
+const { rejectionReasons, availableQuantity } = require("../helpers/inventoryAvailability.helper");
+const { isEventPublished, publishedEventWhere } = require("../helpers/eventVisibility.helper");
+const dateOnlyInTimezone = require("../helpers/dateOnlyInTimezone");
 const { INVENTORY_STATUSES, deriveInventoryStatus } = require("../helpers/inventoryStatus.helper");
 const {
   InventoryItem,
   InventoryCategory,
   InventoryRequest,
+  InventoryBorrowing,
+  InventoryTransaction,
   InventoryUsage,
+  AuditLog,
   User,
   Role,
   Event,
@@ -195,33 +201,39 @@ exports.createItem = async (data, createdBy) => {
 
 // ── Update Item ──────────────────────────────────────────────
 exports.updateItem = async (id, data, updatedBy) => {
-  const item = await InventoryItem.findOne({ where: { id, is_deleted: 0 } });
-  if (!item) throw AppError.notFound("RECORD_NOT_FOUND", "Inventory item not found");
+  const previousStatus = await sequelize.transaction(async (transaction) => {
+    const item = await InventoryItem.findOne({ where: { id, is_deleted: 0 }, transaction, lock: transaction.LOCK.UPDATE });
+    if (!item) throw AppError.notFound("RECORD_NOT_FOUND", "Inventory item not found");
 
-  const { name, category_id, quantity, unit, condition, status, low_stock_threshold, notes } = data;
-  const previousStatus = item.status || "Available";
-  const nextQuantity = quantity !== undefined ? Math.max(0, parseInt(quantity, 10) || 0) : Number(item.quantity);
-  const nextThreshold = low_stock_threshold !== undefined ? low_stock_threshold : item.low_stock_threshold;
-  const nextStatus = deriveInventoryStatus({
-    quantity: nextQuantity,
-    low_stock_threshold: nextThreshold,
-    status: status === undefined ? previousStatus : status,
-  });
+    const { name, category_id, quantity, unit, condition, status, low_stock_threshold, notes } = data;
+    const previousStatus = item.status || "Available";
+    const nextQuantity = quantity !== undefined ? Math.max(0, parseInt(quantity, 10) || 0) : Number(item.quantity);
+    if (nextQuantity < Number(item.reserved_quantity || 0)) {
+      throw AppError.conflict("INVENTORY_RESERVED", "Stock cannot be set below the reserved quantity.");
+    }
+    const nextThreshold = low_stock_threshold !== undefined ? low_stock_threshold : item.low_stock_threshold;
+    const nextStatus = deriveInventoryStatus({
+      quantity: nextQuantity,
+      low_stock_threshold: nextThreshold,
+      status: status === undefined ? previousStatus : status,
+    });
 
-  if (category_id) {
-    const category = await InventoryCategory.findByPk(category_id);
-    if (!category) throw AppError.notFound("RECORD_NOT_FOUND", "Inventory category not found");
-  }
+    if (category_id) {
+      const category = await InventoryCategory.findByPk(category_id);
+      if (!category) throw AppError.notFound("RECORD_NOT_FOUND", "Inventory category not found");
+    }
 
-  await item.update({
-    ...(name                !== undefined && { name }),
-    ...(category_id         !== undefined && { category_id }),
-    ...(quantity            !== undefined && { quantity: nextQuantity }),
-    ...(unit                !== undefined && { unit }),
-    ...(condition           !== undefined && { condition }),
-    status: nextStatus,
-    ...(low_stock_threshold !== undefined && { low_stock_threshold: nextThreshold }),
-    ...(notes               !== undefined && { notes }),
+    await item.update({
+      ...(name                !== undefined && { name }),
+      ...(category_id         !== undefined && { category_id }),
+      ...(quantity            !== undefined && { quantity: nextQuantity }),
+      ...(unit                !== undefined && { unit }),
+      ...(condition           !== undefined && { condition }),
+      status: nextStatus,
+      ...(low_stock_threshold !== undefined && { low_stock_threshold: nextThreshold }),
+      ...(notes               !== undefined && { notes }),
+    }, { transaction });
+    return previousStatus;
   });
 
   auditLog.log({ userId: updatedBy, action: "UPDATE_INVENTORY_ITEM", targetTable: "inventory_items", targetId: id });
@@ -234,10 +246,17 @@ exports.updateItem = async (id, data, updatedBy) => {
 
 // ── Archive Item ─────────────────────────────────────────────
 exports.archiveItem = async (id, deletedBy) => {
-  const item = await InventoryItem.findOne({ where: { id, is_deleted: 0 } });
-  if (!item) throw AppError.notFound("RECORD_NOT_FOUND", "Inventory item not found");
-
-  await item.update({ is_deleted: 1, deleted_at: new Date(), deleted_by: deletedBy });
+  await sequelize.transaction(async (transaction) => {
+    const item = await InventoryItem.findOne({ where: { id, is_deleted: 0 }, transaction, lock: transaction.LOCK.UPDATE });
+    if (!item) throw AppError.notFound("RECORD_NOT_FOUND", "Inventory item not found");
+    const activeLoans = await InventoryBorrowing.count({
+      where: { item_id: id, is_deleted: 0, quantity_returned: { [Op.lt]: col("quantity") } }, transaction,
+    });
+    if (Number(item.reserved_quantity) > 0 || activeLoans) {
+      throw AppError.conflict("ITEM_IN_USE", "Release reservations and reconcile outstanding loans before archiving this item.");
+    }
+    await item.update({ is_deleted: 1, deleted_at: new Date(), deleted_by: deletedBy }, { transaction });
+  });
   auditLog.log({ userId: deletedBy, action: "ARCHIVE_INVENTORY_ITEM", targetTable: "inventory_items", targetId: id });
   cache.keys("dashboard:*").forEach((key) => cache.del(key));
   return { message: "Inventory item archived successfully. Usage and request history were retained." };
@@ -249,12 +268,19 @@ exports.getAllCategories = async () => {
   return await InventoryCategory.findAll({ order: [["name", "ASC"]] });
 };
 
-exports.getRequestContexts = async () => {
+exports.getRequestContexts = async (eventId) => {
   const [events, services, ministries] = await Promise.all([
-    Event.findAll({ where: { is_deleted: 0, status: { [Op.in]: ["Upcoming", "Ongoing"] } }, attributes: ["id", "title", "start_date"], order: [["start_date", "ASC"]], limit: 100 }),
+    Event.findAll({ where: { ...publishedEventWhere, is_deleted: 0, status: { [Op.in]: ["Upcoming", "Ongoing"] } }, attributes: ["id", "title", "start_date"], order: [["start_date", "ASC"]], limit: 100 }),
     Service.findAll({ where: { status: "published", is_deleted: 0 }, attributes: ["id", "title", "service_date"], order: [["service_date", "DESC"]], limit: 100 }),
     MinistryRole.findAll({ where: { is_deleted: 0 }, attributes: ["id", "name"], order: [["name", "ASC"]] }),
   ]);
+  if (eventId && !events.some(({ id }) => Number(id) === eventId)) {
+    const requested = await Event.findOne({
+      where: { ...publishedEventWhere, id: eventId, is_deleted: 0, status: { [Op.in]: ["Upcoming", "Ongoing"] } },
+      attributes: ["id", "title", "start_date"],
+    });
+    if (requested) events.unshift(requested);
+  }
   return { events, services, ministries };
 };
 
@@ -306,7 +332,7 @@ exports.getAllRequests = async ({ page = 1, limit = 15, status } = {}) => {
   const { count, rows } = await InventoryRequest.findAndCountAll({
     where,
     include: [
-      { model: InventoryItem, as: "item",             attributes: ["id", "name", "unit"], required: false },
+      { model: InventoryItem, as: "item",             attributes: ["id", "name", "unit", "item_type"], required: false },
       { model: Event, as: "event", attributes: ["id", "title"], required: false },
       { model: Service, as: "service", attributes: ["id", "title"], required: false },
       { model: MinistryRole, as: "ministryRole", attributes: ["id", "name"], required: false },
@@ -343,7 +369,7 @@ exports.getMyRequests = async (userId) => {
 exports.getRequestById = async (id) => {
   const request = await InventoryRequest.findByPk(id, {
     include: [
-      { model: InventoryItem, as: "item", attributes: ["id", "name", "unit"], required: false },
+      { model: InventoryItem, as: "item", attributes: ["id", "name", "unit", "item_type"], required: false },
       { model: Event, as: "event", attributes: ["id", "title"], required: false },
       { model: Service, as: "service", attributes: ["id", "title"], required: false },
       { model: MinistryRole, as: "ministryRole", attributes: ["id", "name"], required: false },
@@ -414,7 +440,7 @@ exports.createRequest = async (data, requestedBy) => {
 
       if (!item) throw AppError.notFound("RECORD_NOT_FOUND", "Inventory item not found");
       if (item.status === "Under Repair") throw AppError.badRequest("ITEM_UNDER_REPAIR", "This item is under repair and cannot be requested");
-      if (Number(item.quantity) <= 0 || item.status === "Out of Stock") throw AppError.badRequest("ITEM_OUT_OF_STOCK", "This item is out of stock and cannot be requested");
+      if (availableQuantity(item) <= 0 || item.status === "Out of Stock") throw AppError.badRequest("ITEM_OUT_OF_STOCK", "This item is out of stock and cannot be requested");
 
       const [event, service, ministryRole] = await Promise.all([
         eventId ? Event.findByPk(eventId, { transaction }) : null,
@@ -424,7 +450,7 @@ exports.createRequest = async (data, requestedBy) => {
       if (eventId && !event) throw AppError.notFound("RECORD_NOT_FOUND", "Event not found");
       if (serviceId && !service) throw AppError.notFound("RECORD_NOT_FOUND", "Service not found");
       if (ministryRoleId && !ministryRole) throw AppError.notFound("RECORD_NOT_FOUND", "Ministry not found");
-      if (eventId && !["Upcoming", "Ongoing"].includes(event.status)) {
+      if (eventId && (!isEventPublished(event) || !["Upcoming", "Ongoing"].includes(event.status))) {
         throw AppError.badRequest("INVALID_REQUEST_CONTEXT", "Inventory requests can only be linked to upcoming or ongoing Events");
       }
       if (serviceId && service.status !== "published") {
@@ -454,87 +480,130 @@ exports.createRequest = async (data, requestedBy) => {
   return created;
 };
 
-// ── Review Request (Approve/Reject) ──────────────────────────
-exports.reviewRequest = async (id, status, reviewedBy, reviewNote) => {
-  const normalized = (status || "").toLowerCase();
-  if (!["approved", "rejected"].includes(normalized))
-    throw AppError.badRequest("VALIDATION", "Status must be approved or rejected");
-
-  let statusChange = null;
-  await sequelize.transaction(async (t) => {
-    // Lock the request row for update to prevent concurrent reviews
-    const request = await InventoryRequest.findOne({
-      where: { id },
-      lock: t.LOCK.UPDATE,
-      transaction: t,
-    });
-    if (!request) throw AppError.notFound("RECORD_NOT_FOUND", "Inventory request not found");
-
-    if (request.status !== "pending")
-      throw AppError.badRequest("VALIDATION", "Request has already been reviewed");
-
-    if (normalized === "approved") {
-      // Lock the item row and use decrement for atomic quantity update
-      const item = await InventoryItem.findOne({
-        where: { id: request.item_id },
-        lock: t.LOCK.UPDATE,
-        transaction: t,
-      });
-      if (!item) throw AppError.notFound("RECORD_NOT_FOUND", "Inventory item not found");
-      if (item.status === "Under Repair") throw AppError.badRequest("ITEM_UNDER_REPAIR", "This item is under repair and cannot be issued");
-      if (item.quantity < request.quantity)
-        throw AppError.badRequest("VALIDATION", "Insufficient inventory quantity");
-      const previousStatus = item.status || "Available";
-      const nextQuantity = Number(item.quantity) - Number(request.quantity);
-      await item.decrement("quantity", { by: request.quantity, transaction: t });
-      const nextStatus = deriveInventoryStatus({ quantity: nextQuantity, low_stock_threshold: item.low_stock_threshold, status: previousStatus });
-      if (nextStatus !== previousStatus) {
-        await item.update({ status: nextStatus }, { transaction: t });
-        statusChange = { id: item.id, name: item.name, unit: item.unit, quantity: nextQuantity, status: nextStatus };
-      }
-    }
-
-    await request.update(
-      { status: normalized, reviewed_by: reviewedBy, review_note: reviewNote || null },
-      { transaction: t }
-    );
-
-    // Audit log inside transaction
-    const { AuditLog } = require("../models");
-    await AuditLog.create({
-      user_id: reviewedBy,
-      action: `INVENTORY_REQUEST_${normalized.toUpperCase()}`,
-      target_table: "inventory_requests",
-      target_id: id,
-      new_values: { status: normalized },
-    }, { transaction: t });
+const lockRequest = async (id, transaction) => {
+  const request = await InventoryRequest.findOne({
+    where: { id }, lock: transaction.LOCK.UPDATE, transaction,
   });
+  if (!request) throw AppError.notFound("RECORD_NOT_FOUND", "Inventory request not found");
+  return request;
+};
 
-  if (statusChange) await notifyInventoryStatusChange(statusChange, statusChange.status);
+const lockRequestItem = async (request, transaction) => {
+  const item = await InventoryItem.findOne({
+    where: { id: request.item_id, is_deleted: 0 }, lock: transaction.LOCK.UPDATE, transaction,
+  });
+  if (!item) throw AppError.notFound("RECORD_NOT_FOUND", "Inventory item not found");
+  return item;
+};
 
-  // Notify requester (outside transaction — non-fatal if it fails)
-  try {
-    const request = await InventoryRequest.findByPk(id, { attributes: ["requested_by", "item_id"] });
-    if (request) {
-      const requester = await User.findByPk(request.requested_by, { attributes: ["id"] });
-      if (requester) {
-        const itemRecord = await InventoryItem.findByPk(request.item_id, { attributes: ["name"] });
-        const itemName   = itemRecord?.name || "item";
-        const notifService = require("./notifications.service");
-        await notifService.createNotification({
-          user_id: requester.id,
-          type:    "inventory_request_reviewed",
-          message: `Your inventory request for "${itemName}" has been ${normalized}.`,
-          reference_id: id,
-          reference_type: "inventory_request",
-        });
-      }
-    }
-  } catch (err) {
-    const logger = require("../helpers/logger");
-    logger.error(err, "Review notification failed:");
+const recordRequestTransition = async (request, userId, action, message, transaction, extra = {}) => {
+  await AuditLog.create({
+    user_id: userId, action: "INVENTORY_REQUEST_" + action.toUpperCase(),
+    target_table: "inventory_requests", target_id: request.id, new_values: extra,
+  }, { transaction });
+  await notifService.notifyActivity({
+    userIds: [request.requested_by], type: "inventory_request_" + action,
+    message, reference_id: request.id, reference_type: "inventory_request",
+    transitionKey: action, transaction,
+  });
+};
+
+exports.reviewRequest = async (id, status, reviewedBy, reviewNote, rejectionReason) => {
+  const normalized = String(status || "").toLowerCase();
+  const note = String(reviewNote || "").trim() || null;
+  if (!["approved", "rejected"].includes(normalized)) {
+    throw AppError.badRequest("VALIDATION", "Status must be approved or rejected");
+  }
+  if (normalized === "rejected" && (!rejectionReasons.includes(rejectionReason) || (rejectionReason === "other" && !note))) {
+    throw AppError.badRequest("VALIDATION", "Select a rejection reason and explain Other.");
   }
 
+  await sequelize.transaction(async (transaction) => {
+    const request = await lockRequest(id, transaction);
+    if (request.status === normalized && (normalized === "approved" || (request.rejection_reason === rejectionReason && request.review_note === note))) return;
+    if (request.status !== "pending") throw AppError.conflict("ALREADY_REVIEWED", "Request has already been reviewed");
+
+    const changes = { status: normalized, reviewed_by: reviewedBy, review_note: note };
+    let message = "Your inventory request was rejected. Open the request to see the reason.";
+    if (normalized === "approved") {
+      const item = await lockRequestItem(request, transaction);
+      if (item.status === "Under Repair") throw AppError.badRequest("ITEM_UNDER_REPAIR", "This item is under repair and cannot be reserved.");
+      if (availableQuantity(item) < Number(request.quantity)) {
+        throw AppError.badRequest("INSUFFICIENT_STOCK", "There is not enough unreserved stock to approve this request.");
+      }
+      await item.update({ reserved_quantity: Number(item.reserved_quantity || 0) + Number(request.quantity) }, { transaction });
+      changes.fulfillment_state = "reserved";
+      message = "Your inventory request was approved and reserved.";
+    } else {
+      changes.rejection_reason = rejectionReason;
+    }
+    await request.update(changes, { transaction });
+    await recordRequestTransition(request, reviewedBy, normalized, message, transaction, changes);
+  });
+  cache.keys("dashboard:*").forEach((key) => cache.del(key));
+  return await exports.getRequestById(id);
+};
+
+exports.fulfillRequest = async (id, payload, userId) => {
+  await sequelize.transaction(async (transaction) => {
+    const request = await lockRequest(id, transaction);
+    if (request.fulfillment_state === "issued") return;
+    if (request.status !== "approved" || request.fulfillment_state !== "reserved") {
+      throw AppError.conflict("REQUEST_NOT_RESERVED", "Only an approved reservation can be issued.");
+    }
+    const item = await lockRequestItem(request, transaction);
+    if (item.status === "Under Repair") throw AppError.badRequest("ITEM_UNDER_REPAIR", "This item is under repair and cannot be issued.");
+    const quantity = Number(request.quantity);
+    const balance = Number(item.quantity) - quantity;
+    const remainingReserved = Number(item.reserved_quantity) - quantity;
+    if (remainingReserved < 0 || balance < remainingReserved) {
+      throw AppError.conflict("RESERVATION_MISMATCH", "The inventory balance no longer covers this reservation.");
+    }
+    const isLoan = item.item_type !== "consumable";
+    if (isLoan && (!payload.borrower_name || !payload.due_return_date)) {
+      throw AppError.badRequest("BORROWER_DETAILS_REQUIRED", "Enter the borrower's name and return date.");
+    }
+    const dueDate = payload.due_return_date ? String(payload.due_return_date).slice(0, 10) : null;
+    if (isLoan && dueDate < dateOnlyInTimezone()) {
+      throw AppError.badRequest("RETURN_DATE_PAST", "The return date cannot be in the past.");
+    }
+    await item.update({
+      quantity: balance, reserved_quantity: remainingReserved,
+      status: deriveInventoryStatus({ quantity: balance, low_stock_threshold: item.low_stock_threshold, status: item.status }),
+    }, { transaction });
+    if (isLoan) {
+      await InventoryBorrowing.create({
+        item_id: item.id, request_id: request.id, borrower_name: payload.borrower_name, event_id: request.event_id,
+        quantity, due_return_date: dueDate, status: "borrowed", recorded_by: userId,
+      }, { transaction });
+    }
+    await InventoryTransaction.create({
+      item_id: item.id, transaction_type: "request_fulfillment", quantity_delta: -quantity, balance_after: balance,
+      source_type: "inventory_request", source_id: request.id, recorded_by: userId,
+      notes: isLoan ? "Loan checkout" : "Consumable issue", occurred_at: new Date(),
+    }, { transaction });
+    await request.update({ fulfillment_state: "issued" }, { transaction });
+    await recordRequestTransition(request, userId, "issued", "Your inventory request was issued.", transaction, { fulfillment_state: "issued" });
+  });
+  cache.keys("dashboard:*").forEach((key) => cache.del(key));
+  return await exports.getRequestById(id);
+};
+
+exports.releaseReservation = async (id, userId) => {
+  await sequelize.transaction(async (transaction) => {
+    const request = await lockRequest(id, transaction);
+    if (request.fulfillment_state === "released") return;
+    if (request.fulfillment_state !== "reserved") {
+      throw AppError.conflict("REQUEST_NOT_RESERVED", "Only a pending reservation can be released.");
+    }
+    const item = await lockRequestItem(request, transaction);
+    const remainingReserved = Number(item.reserved_quantity) - Number(request.quantity);
+    if (remainingReserved < 0) throw AppError.conflict("RESERVATION_MISMATCH", "Inventory reservation requires reconciliation.");
+    await item.update({ reserved_quantity: remainingReserved }, { transaction });
+    await request.update({ fulfillment_state: "released" }, { transaction });
+    await recordRequestTransition(request, userId, "released", "Your inventory reservation was released.", transaction, { fulfillment_state: "released" });
+  });
+  cache.keys("dashboard:*").forEach((key) => cache.del(key));
   return await exports.getRequestById(id);
 };
 
@@ -557,7 +626,7 @@ exports.getAllUsage = async ({ page = 1, limit = 15 } = {}) => {
   const parsedLimit = Number.parseInt(limit, 10);
   const { count, rows } = await InventoryUsage.findAndCountAll({
     include: [
-      { model: InventoryItem, as: "item", attributes: ["id", "name", "unit"], required: false },
+      { model: InventoryItem, as: "item", attributes: ["id", "name", "unit", "item_type"], required: false },
       { model: User, as: "usedByUser", attributes: ["id", "email"], required: false },
     ],
     order: [["used_at", "DESC"], ["id", "DESC"]],
@@ -590,7 +659,7 @@ exports.createUsage = async (data, usedBy) => {
     if (!item) throw AppError.notFound("RECORD_NOT_FOUND", "Inventory item not found");
     if (item.status === "Under Repair") throw AppError.badRequest("ITEM_UNDER_REPAIR", "This item is under repair and cannot be used");
 
-    if (item.quantity < qty)
+    if (availableQuantity(item) < qty)
       throw AppError.badRequest("VALIDATION", "Insufficient inventory quantity");
 
     const previousStatus = item.status || "Available";

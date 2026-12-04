@@ -104,6 +104,7 @@ const createEventAttendance = async ({
   batchId = null,
   checkedInAt,
   transaction: outerTransaction,
+  historicalReason,
 }) => {
   if (!session.event_id) {
     throw new TypeError("An event attendance session is required");
@@ -135,7 +136,7 @@ const createEventAttendance = async ({
     }, { transaction });
     await writeQrAudit({
       actorId: recordedBy,
-      action: entrySource === "leader_batch" ? "QR_EVENT_BATCH_CHECK_IN" : "QR_EVENT_CHECK_IN",
+      action: historicalReason ? "RECORD_PAST_ATTENDANCE" : entrySource === "leader_batch" ? "QR_EVENT_BATCH_CHECK_IN" : "QR_EVENT_CHECK_IN",
       table: "event_attendances",
       recordId: record.id,
       newValues: {
@@ -145,6 +146,7 @@ const createEventAttendance = async ({
         entry_source: entrySource,
         batch_id: batchId,
         confirmed_by: confirmedBy,
+        ...(historicalReason && { reason: historicalReason, checked_in_at: checkedInAt }),
       },
       transaction,
     });
@@ -152,19 +154,20 @@ const createEventAttendance = async ({
       transaction,
       actorId: confirmedBy || recordedBy,
       reason: "event_attendance_added",
+      notifyOutreach: !historicalReason,
     });
     return { record, created: true, outcome: "confirmed" };
   };
 
   if (outerTransaction) {
     const result = await write(outerTransaction);
-    if (result.created && typeof outerTransaction.afterCommit === "function") {
+    if (result.created && !historicalReason && typeof outerTransaction.afterCommit === "function") {
       outerTransaction.afterCommit(() => notifications.notifyAttendanceRecorded({ memberId: member.id, activityType: "event", activityId: session.event_id, activityTitle: session.title }));
     }
     return result;
   }
   const result = await sequelize.transaction(write);
-  if (result.created) await notifications.notifyAttendanceRecorded({ memberId: member.id, activityType: "event", activityId: session.event_id, activityTitle: session.title });
+  if (result.created && !historicalReason) await notifications.notifyAttendanceRecorded({ memberId: member.id, activityType: "event", activityId: session.event_id, activityTitle: session.title });
   return result;
 };
 

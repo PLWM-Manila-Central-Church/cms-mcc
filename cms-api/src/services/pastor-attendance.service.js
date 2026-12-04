@@ -149,21 +149,21 @@ const buildPastorMemberHistoryUnion = ({ memberId, filters, range }) => {
     branches.push(`
       SELECT a.id AS attendance_id, 'event' AS activity_type,
         session.event_id AS activity_id, event.title AS activity_title,
-        event.start_date AS activity_date, a.checked_in_at,
+        DATE(CONVERT_TZ(session.starts_at, '+00:00', '+08:00')) AS activity_date, a.checked_in_at,
         a.confirmed_at, a.check_in_method, a.entry_source, a.voided_at,
         a.void_reason, session.id AS session_id, session.title AS session_title
       FROM event_attendances a
       JOIN attendance_sessions session ON session.id = a.session_id
       JOIN events event ON event.id = session.event_id
       WHERE a.member_id = :memberId
+        AND a.confirmed_at IS NOT NULL
         ${dateCondition} ${modeCondition}
     `);
   }
   return { sql: branches.join(" UNION ALL "), replacements };
 };
 
-const getPastorMemberHistory = async (memberId, filters = {}, user = {}) => {
-  ensureReportReader(user);
+const getMemberHistory = async (memberId, filters) => {
   const readiness = await getQrSchemaReadiness();
   if (!readiness.ready) {
     throw AppError.conflict("QR_REPORT_NOT_READY", "QR attendance history is not ready on this database yet");
@@ -216,6 +216,15 @@ const getPastorMemberHistory = async (memberId, filters = {}, user = {}) => {
     filters: { from: range.from, to: range.to, activity_type: filters.activity_type || "all", mode: filters.mode || "all", time_zone: REPORT_TIME_ZONE },
   };
 };
+
+const getPastorMemberHistory = async (memberId, filters = {}, user = {}) => {
+  ensureReportReader(user);
+  return getMemberHistory(memberId, filters);
+};
+
+// Staff attendance checks both the route grant and member scope before calling this.
+const getConfirmedMemberHistory = (memberId, { page, limit }) =>
+  getMemberHistory(memberId, { mode: "active", activity_type: "all", page, limit });
 
 const loadConfirmedByActivity = async (serviceIds, eventSessionIds) => {
   const services = serviceIds.length ? await runSelect(`
@@ -906,6 +915,7 @@ const getPastorAttendanceReport = async (filters = {}, user = {}, { exportAll = 
 };
 
 module.exports = {
+  getConfirmedMemberHistory,
   getPastorAttendanceReport,
   getPastorMemberHistory,
   searchPastorMembers,

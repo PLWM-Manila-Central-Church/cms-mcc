@@ -2,7 +2,7 @@
 
 const multer = require("multer");
 const multerS3 = require("multer-s3");
-const { S3Client, DeleteObjectCommand, GetObjectCommand } = require("@aws-sdk/client-s3");
+const { S3Client, DeleteObjectCommand, GetObjectCommand, PutObjectCommand } = require("@aws-sdk/client-s3");
 const path = require("path");
 const crypto = require("crypto");
 const fs = require("fs");
@@ -147,7 +147,35 @@ exports.eventImageUpload = s3Enabled
       limits: { fileSize: 5 * 1024 * 1024 },
     });
 
-const UPLOAD_FOLDERS = ["archives", "receipts", "profiles", "event-images"];
+// Evidence is served by its own record-based authorization routes.
+exports.readingProofUpload = multer({
+  storage: multer.memoryStorage(),
+  fileFilter: fileFilter(ALLOWED_RECEIPT_EXT, ALLOWED_RECEIPT_MIME),
+  limits: { fileSize: 10 * 1024 * 1024, files: 1, fields: 0 },
+});
+
+exports.storeReadingProof = async (file) => {
+  const content = file?.buffer;
+  const signatures = [
+    { extension: ".pdf", mime: "application/pdf", matches: (data) => data.subarray(0, 5).toString() === "%PDF-" },
+    { extension: ".jpg", mime: "image/jpeg", matches: (data) => data.subarray(0, 3).equals(Buffer.from("ffd8ff", "hex")) },
+    { extension: ".png", mime: "image/png", matches: (data) => data.subarray(0, 8).equals(Buffer.from("89504e470d0a1a0a", "hex")) },
+    { extension: ".webp", mime: "image/webp", matches: (data) => data.subarray(0, 4).toString() === "RIFF" && data.subarray(8, 12).toString() === "WEBP" },
+  ];
+  const type = content && signatures.find((format) => format.mime === file.mimetype && format.matches(content));
+  if (!type) return null;
+  const key = `reading-proofs/${crypto.randomUUID()}${type.extension}`;
+  if (s3Enabled) {
+    await s3Client.send(new PutObjectCommand({ Bucket: S3_BUCKET, Key: key, Body: content, ContentType: type.mime, CacheControl: "private, no-store" }));
+  } else {
+    const filepath = path.resolve(__dirname, "../..", "uploads", key);
+    await fs.promises.mkdir(path.dirname(filepath), { recursive: true });
+    await fs.promises.writeFile(filepath, content, { flag: "wx", mode: 0o600 });
+  }
+  return key;
+};
+
+const UPLOAD_FOLDERS = ["archives", "receipts", "profiles", "event-images", "reading-proofs"];
 const UPLOAD_CONTENT_TYPES = {
   ".pdf": "application/pdf",
   ".docx": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -210,7 +238,7 @@ exports.deleteStoredFile = async (key) => {
   await fs.promises.rm(filePath, { force: true });
 };
 
-exports.sendStoredUpload = async (key, res, { inline = false } = {}) => {
+exports.sendStoredUpload = async (key, res, { inline = false, cacheControl = "private, max-age=600" } = {}) => {
   const storageKey = exports.getStoredFileKey(key);
   if (!storageKey) return res.status(404).json({ message: "File not found" });
 
@@ -219,7 +247,7 @@ exports.sendStoredUpload = async (key, res, { inline = false } = {}) => {
   if (!contentType) return res.status(415).json({ message: "Unsupported file type" });
   const filename = path.basename(storageKey).replace(/[\r\n"\\]/g, "_");
   res.set("Content-Type", contentType);
-  res.set("Cache-Control", "private, max-age=600");
+  res.set("Cache-Control", cacheControl);
   res.set("Content-Disposition", `${inline ? "inline" : "attachment"}; filename="${filename}"`);
 
   if (s3Enabled) {

@@ -1,6 +1,7 @@
 "use strict";
 
 const financeService = require("../services/finance.service");
+const { leaderRoles } = require("../helpers/eventWorkspaceAccess.helper");
 const AppError       = require("../helpers/AppError");
 const uploadStorage  = require("../middlewares/upload-s3");
 const logger         = require("../helpers/logger");
@@ -322,7 +323,7 @@ exports.uploadAttachment = async (req, res, next) => {
 
 exports.downloadAttachment = async (req, res, next) => {
   try {
-    const key = req.user.roleName === "Member"
+    const key = (req.user.roleName === "Member" || leaderRoles.has(req.user.roleName))
       ? await financeService.getMemberAttachmentDownloadKey(req.params.id, req.user.memberId)
       : await financeService.getAttachmentDownloadKey(req.params.id);
     await uploadStorage.sendStoredUpload(key, res);

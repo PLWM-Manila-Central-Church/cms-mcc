@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import axiosInstance from '../../api/axiosInstance';
 import { useAuth } from '../../context/AuthContext';
@@ -13,9 +13,14 @@ import { blockInvalidIntegerKeys, sanitizeWholeNumber } from '../../utils/inputC
 import { normalizeEventStatus } from '../../utils/eventStatus';
 import { eventImageSrc } from '../../utils/eventImage';
 import { apiErrorMessage } from '../../utils/apiErrorMessage';
-import { toLocalDateTimeInput } from '../../utils/localDateTimeInput';
+import MyEventAssignments from '../../components/events/MyEventAssignments';
+
+const toManilaInput = (value) => value && Number.isFinite(+new Date(value))
+  ? new Date(new Date(value).getTime() + 8 * 3600 * 1000).toISOString().slice(0, 16) : '';
 
 const STATUS_META = {
+  Draft: { bg: '#f1f5f9', color: '#475569', label: 'Private draft' },
+  Happening: { bg: '#e8f4fd', color: '#005599', label: 'Happening now' },
   Upcoming:  { bg: '#dcfce7', color: '#15803d', label: 'Upcoming' },
   Ongoing:   { bg: '#e8f4fd', color: '#005599', label: 'Ongoing' },
   Completed: { bg: '#f1f5f9', color: '#475569', label: 'Completed' },
@@ -33,8 +38,8 @@ const STATUS_ACTION_LABEL = { Ongoing: 'Start', Completed: 'Complete', Cancelled
 
 const blankForm = () => ({
   category_id: '', title: '', description: '', start_date: '',
-  end_date: '', start_time: '', location: '', capacity: '', total_parking_slots: '',
-  registration_deadline: '', status: 'Upcoming',
+  end_date: '', start_time: '', end_time: '', location: '', capacity: '', total_parking_slots: '',
+  registration_deadline: '',
 });
 
 export default function EventsPage() {
@@ -72,6 +77,9 @@ export default function EventsPage() {
   const [formError, setFormError]   = useState('');
   const [saving, setSaving]         = useState(false);
   const [statusUpdating, setStatusUpdating] = useState(null);
+  const [showAssignments, setShowAssignments] = useState(false);
+  const createKey = useRef(null);
+  const savingForm = useRef(false);
 
   useEffect(() => {
     if (!imageFile) { setImagePreview(''); return undefined; }
@@ -112,6 +120,7 @@ export default function EventsPage() {
   useEffect(() => { fetchEvents(); }, [fetchEvents]);
 
   const resetForm = () => {
+    createKey.current = null;
     setForm(blankForm());
     setEditEvent(null); setFormError('');
     setImageFile(null); setRemoveImage(false);
@@ -119,6 +128,7 @@ export default function EventsPage() {
 
   const openCreate = () => {
     resetForm();
+    createKey.current = globalThis.crypto.randomUUID();
     setShowForm(true);
   };
 
@@ -131,43 +141,50 @@ export default function EventsPage() {
       description:           ev.description || '',
       start_date:            ev.start_date || '',
       end_date:              ev.end_date || '',
-      start_time:            ev.start_time || '',
+      start_time:            (ev.start_time || '').slice(0, 5),
+      end_time:              (ev.end_time || '').slice(0, 5),
       location:              ev.location || '',
       capacity:              ev.capacity || '',
       total_parking_slots:   ev.total_parking_slots == null ? '' : String(ev.total_parking_slots),
-      registration_deadline: toLocalDateTimeInput(ev.registration_deadline),
-      status: normalizeEventStatus(ev.status),
+      registration_deadline: toManilaInput(ev.registration_deadline),
     });
     setFormError('');
     setShowForm(true);
   };
 
   const handleSubmit = async (e) => {
-    e.preventDefault(); setSaving(true); setFormError('');
+    e.preventDefault();
+    if (savingForm.current) return;
+    setFormError('');
     if ((editEvent && !canUpdate) || (!editEvent && !canCreate)) {
       setFormError('You only have read access to events.');
-      setSaving(false);
       return;
     }
 
     if (form.end_date && form.end_date < form.start_date) {
       setFormError('End date cannot be before start date.');
-      setSaving(false); return;
+      return;
     }
 
+    if (form.start_time && form.end_time && (!form.end_date || form.start_date === form.end_date) && form.end_time <= form.start_time) {
+      setFormError('End time must be after start time for a single-day event.');
+      return;
+    }
+    savingForm.current = true;
+    setSaving(true);
     try {
       const payload = {
         title: form.title.trim(),
         start_date: form.start_date,
-        status: form.status,
         category_id: form.category_id ? Number(form.category_id) : null,
         description: form.description.trim() || null,
         end_date: form.end_date || null,
         start_time: form.start_time || null,
+        end_time: form.end_time || null,
         location: form.location.trim() || null,
         capacity: form.capacity === '' ? null : Number(form.capacity),
         total_parking_slots: form.total_parking_slots === '' ? null : Number(form.total_parking_slots),
-        registration_deadline: form.registration_deadline || null,
+        registration_deadline: form.registration_deadline ? `${form.registration_deadline}:00+08:00` : null,
       };
       if (!editEvent) {
         // Strip null optional fields on initial create so strict validators stay happy
@@ -178,7 +195,7 @@ export default function EventsPage() {
 
       const savedResponse = editEvent
         ? await axiosInstance.put(`/events/${editEvent.id}`, payload)
-        : await axiosInstance.post('/events', payload);
+        : await axiosInstance.post('/events', { ...payload, lifecycle_status: 'draft', request_key: createKey.current });
       const savedEvent = savedResponse.data.data;
 
       if (imageFile) {
@@ -199,13 +216,24 @@ export default function EventsPage() {
       setShowForm(false); resetForm(); fetchEvents();
     } catch (err) {
       setFormError(apiErrorMessage(err, 'Failed to save event.'));
-    } finally { setSaving(false); }
+    } finally { savingForm.current = false; setSaving(false); }
   };
 
   const handleStatusChange = async (eventId, newStatus) => {
+    if (newStatus === 'Published' && !(await confirm({
+      title: 'Publish event?',
+      message: 'This will show the event on the public site and in the Member Portal and send an in-app notification.',
+      confirmLabel: 'Publish event',
+    }))) return;
+    if (newStatus === 'Cancelled' && !(await confirm({
+      title: 'Cancel event?',
+      message: 'Registration will close, and attendees and event staff will be notified.',
+      confirmLabel: 'Cancel event',
+    }))) return;
     setStatusUpdating(eventId); setError('');
     try {
-      await axiosInstance.patch(`/events/${eventId}/status`, { status: newStatus });
+      if (newStatus === 'Published') await axiosInstance.post(`/events/${eventId}/publish`);
+      else await axiosInstance.patch(`/events/${eventId}/status`, { status: newStatus });
       fetchEvents();
     } catch (err) { setError(apiErrorMessage(err, 'Failed to update status.')); }
     finally { setStatusUpdating(null); }
@@ -240,6 +268,7 @@ export default function EventsPage() {
       ? [{ key: '', label: 'All' }, { key: 'Upcoming', label: 'Upcoming' }, { key: 'Ongoing', label: 'Ongoing' }, { key: 'Completed', label: 'Completed' }]
       : [
           { key: '', label: 'All' },
+          ...(canUpdate ? [{ key: 'Draft', label: 'Drafts' }] : []),
           { key: 'Upcoming', label: 'Upcoming' },
           { key: 'Ongoing', label: 'Ongoing' },
           { key: 'Completed', label: 'Completed' },
@@ -249,7 +278,7 @@ export default function EventsPage() {
       ...item,
       count: statusCounts ? statusCounts[item.key || 'All'] : undefined,
     }));
-  }, [isMember, statusCounts]);
+  }, [canUpdate, isMember, statusCounts]);
 
   const groupedEvents = useMemo(() => {
     if (!groupByCategory) return null;
@@ -263,8 +292,8 @@ export default function EventsPage() {
   }, [events, groupByCategory]);
 
   const renderEventRow = (ev) => {
-    const status = normalizeEventStatus(ev.status);
-    const meta = STATUS_META[status] || STATUS_META.Upcoming;
+    const status = ev.lifecycle_status === 'draft' ? 'Draft' : normalizeEventStatus(ev.status);
+    const meta = (ev.timing === 'current' ? STATUS_META.Happening : STATUS_META[status]) || STATUS_META.Upcoming;
     const canEditRow = canUpdate && !isMember && !['Completed', 'Cancelled'].includes(status);
     const nextStatuses = (canUpdate && !isMember) ? (STATUS_FLOW[status] ?? []) : [];
     const regCount = Number(ev.registration_count ?? ev.EventRegistrations?.length ?? 0);
@@ -339,6 +368,9 @@ export default function EventsPage() {
             {canEditRow && (
               <IconActionButton icon="edit" label="Edit" title="Edit event" tone="neutral" onClick={() => openEdit(ev)} />
             )}
+            {canUpdate && status === 'Draft' && (
+              <button className="mcc-btn-secondary" type="button" disabled={statusUpdating === ev.id} onClick={() => handleStatusChange(ev.id, 'Published')}>Publish</button>
+            )}
             {nextStatuses.map((ns) => {
               const iconName = ns === 'Ongoing' ? 'play' : ns === 'Completed' ? 'check' : 'close';
               const tone = ns === 'Ongoing' ? 'primary' : ns === 'Completed' ? 'success' : 'danger';
@@ -370,12 +402,13 @@ export default function EventsPage() {
           <h1 className="workspace-page-title" style={s.title}>Events</h1>
           <p style={s.subtitle}>{total} {total === 1 ? 'event' : 'events'} matching filters</p>
         </div>
-        {canCreate && !isMember && (
-          <button type="button" onClick={openCreate} className="mcc-btn-primary">
-            + New Event
-          </button>
-        )}
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          <button type="button" className="mcc-btn-secondary" aria-expanded={showAssignments} onClick={() => setShowAssignments((value) => !value)}>My assignments</button>
+          {canCreate && !isMember && <button type="button" onClick={openCreate} className="mcc-btn-primary">+ New Event</button>}
+        </div>
       </div>
+
+      {showAssignments && <MyEventAssignments />}
 
       <CollectionToolbar
         searchValue={search}
@@ -401,6 +434,7 @@ export default function EventsPage() {
               { value: 'upcoming', label: 'Upcoming' },
               { value: 'this_month', label: 'This month' },
               { value: 'this_year', label: 'This year' },
+              { value: 'happening_now', label: 'Happening now' },
               { value: 'past', label: 'Past dates' },
             ],
           },
@@ -492,112 +526,78 @@ export default function EventsPage() {
         open={showForm && !isMember && (canCreate || canUpdate)}
         onClose={() => { setShowForm(false); resetForm(); }}
         title={editEvent ? 'Edit Event' : 'Create New Event'}
-        subtitle="Configure schedule, venue, capacity, and registration deadline."
+        subtitle={editEvent ? 'Review details, schedule, and registration.' : 'Save a private draft. Publish it when it’s ready for members.'}
         maxWidth={720}
       >
         {formError && <div style={s.errorBox} role="alert">{formError}</div>}
         <form onSubmit={handleSubmit} style={s.form}>
-          <div style={s.formRow}>
+          <fieldset style={s.fieldset}>
+            <legend style={s.legend}>Details</legend>
+            <div style={s.formRow}>
+              <label style={s.field}><span style={s.label}>Title *</span>
+                <input value={form.title} maxLength={150} onChange={e => setForm(f => ({ ...f, title: e.target.value }))} required style={s.input} />
+              </label>
+              <label style={s.field}><span style={s.label}>Category</span>
+                <select value={form.category_id} onChange={e => setForm(f => ({ ...f, category_id: e.target.value }))} style={s.select}>
+                  <option value="">Select category</option>
+                  {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+              </label>
+            </div>
+            <label style={s.field}><span style={s.label}>Description</span>
+              <textarea value={form.description} maxLength={2000} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} rows={3} style={{ ...s.input, resize: 'vertical', fontFamily: 'inherit' }} />
+            </label>
             <div style={s.field}>
-              <label style={s.label}>Category</label>
-              <select
-                value={form.category_id}
-                onChange={e => setForm(f => ({ ...f, category_id: e.target.value }))}
-                style={s.select}
-              >
-                <option value="">— Select —</option>
-                {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
+              <label htmlFor="event-photo-upload" style={s.label}>Event photo</label>
+              <input id="event-photo-upload" type="file" accept="image/jpeg,image/png,image/webp" onChange={e => { setImageFile(e.target.files?.[0] || null); setRemoveImage(false); }} style={s.input} aria-describedby="event-photo-help" />
+              <small id="event-photo-help" style={{ color: 'var(--mcc-secondary, #52647a)' }}>JPG, PNG, or WebP up to 5 MB.</small>
+              {(imageFile || (editEvent?.image_url && !removeImage)) && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginTop: 6 }}>
+                  {(imageFile ? imagePreview : eventImageSrc(editEvent)) && <img src={imageFile ? imagePreview : eventImageSrc(editEvent)} alt="Event preview" style={{ width: 96, height: 60, objectFit: 'cover', borderRadius: 8 }} />}
+                  {editEvent?.image_url && <button type="button" onClick={() => { setImageFile(null); setRemoveImage(true); }} className="mcc-btn-secondary">Archive current photo</button>}
+                </div>
+              )}
             </div>
-            <div style={{ ...s.field, flex: 2 }}>
-              <label style={s.label}>Title *</label>
-              <input
-                value={form.title}
-                onChange={e => setForm(f => ({ ...f, title: e.target.value }))}
-                placeholder="Event title" required style={s.input}
-              />
+          </fieldset>
+          <fieldset style={s.fieldset}>
+            <legend style={s.legend}>Schedule · Manila time</legend>
+            <div style={s.formRow}>
+              <label style={s.field}><span style={s.label}>Start date *</span>
+                <input type="date" value={form.start_date} onChange={e => setForm(f => ({ ...f, start_date: e.target.value }))} required style={s.input} />
+              </label>
+              <label style={s.field}><span style={s.label}>End date</span>
+                <input type="date" value={form.end_date} min={form.start_date || undefined} onChange={e => setForm(f => ({ ...f, end_date: e.target.value }))} style={s.input} />
+              </label>
+              <label style={s.field}><span style={s.label}>Start time</span>
+                <input type="time" value={form.start_time} onChange={e => setForm(f => ({ ...f, start_time: e.target.value }))} style={s.input} />
+              </label>
+              <label style={s.field}><span style={s.label}>End time</span>
+                <input type="time" value={form.end_time} onChange={e => setForm(f => ({ ...f, end_time: e.target.value }))} style={s.input} />
+              </label>
             </div>
-          </div>
-
-          <div style={s.field}>
-            <label style={s.label}>Description</label>
-            <textarea
-              value={form.description}
-              onChange={e => setForm(f => ({ ...f, description: e.target.value }))}
-              rows={3} placeholder="Optional description"
-              style={{ ...s.input, resize: 'vertical', fontFamily: 'inherit' }}
-            />
-          </div>
-
-          <div style={s.field}>
-            <label htmlFor="event-photo-upload" style={s.label}>Event Photo</label>
-            <input id="event-photo-upload" type="file" accept="image/jpeg,image/png,image/webp" onChange={e => { setImageFile(e.target.files?.[0] || null); setRemoveImage(false); }} style={s.input} />
-            <small style={{ color: 'var(--mcc-secondary, #52647a)', fontSize: 12 }}>JPG, PNG, or WebP. Maximum 5 MB.</small>
-            {(imageFile || (editEvent?.image_url && !removeImage)) && (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap', marginTop: 6 }}>
-                {(imageFile ? imagePreview : eventImageSrc(editEvent)) && <img src={imageFile ? imagePreview : eventImageSrc(editEvent)} alt="Event preview" style={{ width: 96, height: 60, objectFit: 'cover', borderRadius: 8 }} />}
-                {editEvent?.image_url && <button type="button" onClick={() => { setImageFile(null); setRemoveImage(true); }} className="mcc-btn-secondary">Archive current photo</button>}
-              </div>
-            )}
-          </div>
-
-          <div style={s.formRow}>
-            <div style={s.field}>
-              <label style={s.label}>Start Date *</label>
-              <input type="date" value={form.start_date} onChange={e => setForm(f => ({ ...f, start_date: e.target.value }))} required style={s.input} />
+            <label style={s.field}><span style={s.label}>Location</span>
+              <input value={form.location} maxLength={255} onChange={e => setForm(f => ({ ...f, location: e.target.value }))} placeholder="Venue or address" style={s.input} />
+            </label>
+          </fieldset>
+          <fieldset style={s.fieldset}>
+            <legend style={s.legend}>Registration</legend>
+            <div style={s.formRow}>
+              <label style={s.field}><span style={s.label}>Seat capacity</span>
+                <input type="number" min="1" value={form.capacity} onKeyDown={blockInvalidIntegerKeys} onChange={e => setForm(f => ({ ...f, capacity: sanitizeWholeNumber(e.target.value, { maxLength: 6 }) }))} style={s.input} />
+              </label>
+              <label style={s.field}><span style={s.label}>Parking slots</span>
+                <input type="number" min="0" step="1" value={form.total_parking_slots} onKeyDown={blockInvalidIntegerKeys} onChange={e => setForm(f => ({ ...f, total_parking_slots: sanitizeWholeNumber(e.target.value, { maxLength: 5 }) }))} style={s.input} />
+              </label>
+              <label style={s.field}><span style={s.label}>Deadline · Manila time</span>
+                <input type="datetime-local" value={form.registration_deadline} onChange={e => setForm(f => ({ ...f, registration_deadline: e.target.value }))} style={s.input} />
+              </label>
             </div>
-            <div style={s.field}>
-              <label style={s.label}>End Date</label>
-              <input type="date" value={form.end_date} min={form.start_date || undefined} onChange={e => setForm(f => ({ ...f, end_date: e.target.value }))} style={s.input} />
-            </div>
-            <div style={s.field}>
-              <label style={s.label}>Start Time</label>
-              <input type="time" value={form.start_time} onChange={e => setForm(f => ({ ...f, start_time: e.target.value }))} style={s.input} />
-            </div>
-            <div style={s.field}>
-              <label style={s.label}>Status</label>
-              <select value={form.status} onChange={e => setForm(f => ({ ...f, status: e.target.value }))} style={s.select}>
-                <option value="Upcoming">Upcoming</option>
-                <option value="Ongoing">Ongoing</option>
-                <option value="Completed">Completed</option>
-                <option value="Cancelled">Cancelled</option>
-              </select>
-            </div>
-          </div>
-
-          <div style={s.formRow}>
-            <div style={{ ...s.field, flex: 2 }}>
-              <label style={s.label}>Location</label>
-              <input value={form.location} maxLength={150} onChange={e => setForm(f => ({ ...f, location: e.target.value }))} placeholder="Venue / address" style={s.input} />
-            </div>
-            <div style={s.field}>
-              <label style={s.label}>Registration / seat capacity</label>
-              <input
-                type="number" min="1" value={form.capacity}
-                onKeyDown={blockInvalidIntegerKeys}
-                onChange={e => setForm(f => ({ ...f, capacity: sanitizeWholeNumber(e.target.value, { maxLength: 6 }) }))}
-                placeholder="Optional" style={s.input}
-              />
-            </div>
-            <div style={s.field}>
-              <label style={s.label}>Parking slots (optional)</label>
-              <input
-                type="number" min="0" step="1" value={form.total_parking_slots}
-                onKeyDown={blockInvalidIntegerKeys}
-                onChange={e => setForm(f => ({ ...f, total_parking_slots: sanitizeWholeNumber(e.target.value, { maxLength: 5 }) }))}
-                placeholder="Not specified" style={s.input}
-              />
-            </div>
-            <div style={s.field}>
-              <label style={s.label}>Reg. Deadline</label>
-              <input type="datetime-local" value={form.registration_deadline} onChange={e => setForm(f => ({ ...f, registration_deadline: e.target.value }))} style={s.input} />
-            </div>
-          </div>
+          </fieldset>
 
           <div style={s.formActions}>
             <button type="button" onClick={() => { setShowForm(false); resetForm(); }} className="mcc-btn-secondary">Cancel</button>
             <button type="submit" disabled={saving} className="mcc-btn-primary" style={{ opacity: saving ? 0.7 : 1 }}>
-              {saving ? 'Saving...' : editEvent ? 'Update Event' : 'Create Event'}
+              {saving ? 'Saving...' : editEvent ? 'Save changes' : 'Save private draft'}
             </button>
           </div>
         </form>
@@ -654,6 +654,8 @@ const s = {
   groupToggle:   { display: 'inline-flex', alignItems: 'center', gap: 6, background: 'none', border: 0, padding: 0, fontSize: 12.5, fontWeight: 700, color: '#003d70', cursor: 'pointer' },
   groupCount:    { background: '#e8f4fd', color: '#005599', padding: '1px 7px', borderRadius: 999, fontSize: 11, fontWeight: 700 },
   form:          { display: 'flex', flexDirection: 'column', gap: 14 },
+  fieldset:      { display: 'grid', gap: 12, margin: 0, minWidth: 0, border: '1px solid var(--mcc-border, #e2e8f0)', borderRadius: 8, padding: 12 },
+  legend:        { fontWeight: 700, paddingInline: 5 },
   formRow:       { display: 'flex', gap: 12, flexWrap: 'wrap' },
   field:         { display: 'flex', flexDirection: 'column', gap: 5, flex: 1, minWidth: 150 },
   label:         { fontSize: 12.5, fontWeight: 600, color: '#374151' },

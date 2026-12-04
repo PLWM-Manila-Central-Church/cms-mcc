@@ -3,6 +3,7 @@ import axiosInstance from '../../api/axiosInstance';
 import { useAuth } from '../../context/AuthContext';
 import useIsMobile from '../../hooks/useIsMobile';
 import FinanceNavigation from '../../components/finance/FinanceNavigation';
+import EventFinanceQueue from '../../components/finance/EventFinanceQueue';
 import IconActionButton from '../../components/common/IconActionButton';
 import { blockInvalidDecimalKeys, sanitizeCurrency } from '../../utils/inputConstraints';
 
@@ -18,7 +19,7 @@ const STATUS_BADGE = {
 };
 
 export default function FinanceApprovalsPage() {
-  const { hasPermission } = useAuth();
+  const { hasPermission, user } = useAuth();
   const isMobile = useIsMobile();
   const canCreate = hasPermission('finance', 'create');
   const canUpdate = hasPermission('finance', 'update');
@@ -127,6 +128,7 @@ export default function FinanceApprovalsPage() {
       </div>
 
       <FinanceNavigation />
+      <EventFinanceQueue canUpdate={canUpdate} userId={user?.id} onUpdated={loadData} categories={categories} methods={methods} />
 
       <div style={{ ...S.kpiGrid, gridTemplateColumns: isMobile ? 'repeat(2, minmax(0, 1fr))' : 'repeat(4, minmax(0, 1fr))' }}>
         <Kpi label="Pending Approval" value={counts.pending} accent="#d97706" />

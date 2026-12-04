@@ -6,6 +6,9 @@ const meetingsSvc = require("../services/cellMeetings.service");
 const auth      = require("../middlewares/verifyToken");
 const authorize = require("../middlewares/authorize");
 const validate  = require("../middlewares/validate");
+const Joi = require("joi");
+const requireSystemAdministrator = require("../middlewares/requireSystemAdministrator");
+const { assignCellGroupLeader } = require("../services/cellGroupLeadership.service");
 const {
   createCellGroupSchema, updateCellGroupSchema, createCellGroupHistorySchema,
 } = require("../validators/cellgroups.validator");
@@ -69,6 +72,20 @@ router.post("/:id/meetings/:meetingId/attendance", auth, authorizeCellMeetingWri
 // History routes MUST come before /:id to avoid being shadowed
 router.get("/history/:memberId", auth, authorize("cell_groups", "read"),   ctrl.getCellGroupHistory);
 router.post("/history",          auth, authorize("cell_groups", "update"), validate(createCellGroupHistorySchema), ctrl.createCellGroupHistory);
+
+const assignLeaderSchema = Joi.object({
+  member_id: Joi.number().integer().positive().required(),
+  reason: Joi.string().trim().min(5).max(500).required(),
+  replace_user_ids: Joi.array().items(Joi.number().integer().positive()).unique().max(100).optional(),
+  confirm_source_group_id: Joi.number().integer().positive().optional(),
+});
+
+router.post("/:id/leader", auth, requireSystemAdministrator, authorize("cell_groups", "update"), validate(assignLeaderSchema), async (req, res, next) => {
+  try {
+    const data = await assignCellGroupLeader(req.params.id, req.body, req.user);
+    res.json({ success: true, data });
+  } catch (err) { next(err); }
+});
 
 // ── Cell Group CRUD ───────────────────────────────────────────
 router.get("/",    auth, authorize("cell_groups", "read"),   ctrl.getAllCellGroups);

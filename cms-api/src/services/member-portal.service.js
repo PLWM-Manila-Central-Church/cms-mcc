@@ -7,6 +7,7 @@ const logger   = require("../helpers/logger");
 const AppError = require("../helpers/AppError");
 const auditLog = require("../helpers/auditLog.helper");
 const notifService = require("./notifications.service");
+const { publishedEventWhere, isEventPublished, eventTiming } = require("../helpers/eventVisibility.helper");
 const { getAttendanceModel, syncServiceAttendanceSummary } = require("../helpers/attendanceSummary.helper");
 const { saveServiceResponse } = require("../helpers/serviceResponseReservation.helper");
 const {
@@ -259,7 +260,7 @@ exports.getMyFinance = async (memberId, { page = 1, limit = 20, date_from, date_
 exports.getMyEvents = async (memberId) => {
   const now    = new Date();
   const events = await Event.findAll({
-    where: { status: { [Op.in]: ["Upcoming", "Ongoing"] } },
+    where: { ...publishedEventWhere, status: { [Op.in]: ["Upcoming", "Ongoing", "Completed"] } },
     include: [
       { model: EventCategory, as: "category", attributes: ["id", "name"], required: false },
     ],
@@ -283,7 +284,7 @@ exports.getMyEvents = async (memberId) => {
           ],
           group: ["event_id"],
           raw: true,
-        }).catch(() => [])
+        })
       : [],
   ]);
   const myRegMap = new Map(myRegs.map((r) => [r.event_id, r]));
@@ -302,6 +303,8 @@ exports.getMyEvents = async (memberId) => {
     const parkingReservedCount = agg.parkingReservedCount;
     const deadlinePast = e.registration_deadline && now > new Date(e.registration_deadline);
     const atCapacity   = e.capacity && regCount >= e.capacity;
+    const timing = eventTiming(e, now);
+    const registrationOpen = ["Upcoming", "Ongoing"].includes(e.status) && timing !== "past" && !deadlinePast;
 
     return {
       id:                    e.id,
@@ -310,12 +313,14 @@ exports.getMyEvents = async (memberId) => {
       start_date:            e.start_date,
       end_date:              e.end_date,
       start_time:            e.start_time,
+      end_time:              e.end_time,
       location:              e.location,
       image_url:             e.image_url || null,
       capacity:              e.capacity,
       total_parking_slots:   e.total_parking_slots ?? null,
       registration_deadline: e.registration_deadline,
       status:                e.status,
+      timing,
       category:              plain.category,
       registration_count:    regCount,
       is_registered:         !!reg,
@@ -325,9 +330,9 @@ exports.getMyEvents = async (memberId) => {
       my_parking_slot:       reg?.parking_slot ?? null,
       seat_reserved_count:   seatReservedCount,
       parking_reserved_count: parkingReservedCount,
-      can_register:          !reg && !deadlinePast && !atCapacity,
-      can_cancel:            !!reg && !deadlinePast,
-      can_update_reservation: !!reg && !deadlinePast,
+      can_register:          !reg && registrationOpen && !atCapacity,
+      can_cancel:            !!reg && registrationOpen,
+      can_update_reservation: !!reg && registrationOpen,
       deadline_passed:       !!deadlinePast,
     };
   });
@@ -372,6 +377,10 @@ exports.updateEventRegistrationReservation = async (memberId, eventId, reservati
 // ── Cancel Event Registration (self) ─────────────────────────
 exports.cancelEventRegistration = async (memberId, eventId, cancelledBy = null) => {
   const event = await Event.findOne({ where: { id: eventId } });
+  if (!isEventPublished(event)) throw AppError.notFound("RECORD_NOT_FOUND", "Event not found");
+  if (!["Upcoming", "Ongoing"].includes(event.status) || (event.start_date && eventTiming(event) === "past")) {
+    throw AppError.badRequest("EVENT_REGISTRATION_CLOSED", "Registration for this event is closed.");
+  }
   if (event?.registration_deadline && new Date() > new Date(event.registration_deadline))
     throw AppError.badRequest("VALIDATION", "Cancellation deadline has passed");
 

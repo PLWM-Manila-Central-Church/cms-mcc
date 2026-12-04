@@ -8,6 +8,7 @@ const InventoryBorrowing = sequelize.define(
   {
     id: { type: DataTypes.INTEGER.UNSIGNED, autoIncrement: true, primaryKey: true },
     item_id: { type: DataTypes.INTEGER.UNSIGNED, allowNull: false },
+    request_id: { type: DataTypes.INTEGER.UNSIGNED, allowNull: true },
     borrower_member_id: { type: DataTypes.INTEGER.UNSIGNED, allowNull: true },
     borrower_name: { type: DataTypes.STRING(150), allowNull: false },
     event_id: { type: DataTypes.INTEGER.UNSIGNED, allowNull: true },
@@ -16,6 +17,7 @@ const InventoryBorrowing = sequelize.define(
     quantity_returned: { type: DataTypes.INTEGER.UNSIGNED, allowNull: false, defaultValue: 0 },
     borrowed_at: { type: DataTypes.DATE, allowNull: false, defaultValue: DataTypes.NOW },
     due_return_date: { type: DataTypes.DATEONLY, allowNull: true },
+    due_notice_at: { type: DataTypes.DATE, allowNull: true },
     returned_at: { type: DataTypes.DATE, allowNull: true },
     return_condition: { type: DataTypes.ENUM("Good", "Fair", "Poor", "Damaged", "Lost"), allowNull: true },
     status: {
@@ -27,7 +29,10 @@ const InventoryBorrowing = sequelize.define(
     recorded_by: { type: DataTypes.INTEGER.UNSIGNED, allowNull: true },
     is_deleted: { type: DataTypes.TINYINT, allowNull: false, defaultValue: 0 },
   },
-  { tableName: "inventory_borrowings", timestamps: true, underscored: true }
+  {
+    tableName: "inventory_borrowings", timestamps: true, underscored: true,
+    indexes: [{ fields: ["request_id"], name: "uq_inventory_borrowing_request", unique: true }],
+  }
 );
 
 const InventoryMaintenance = sequelize.define(

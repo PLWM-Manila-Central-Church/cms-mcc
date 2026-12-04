@@ -6,7 +6,8 @@ const auditLog     = require("../helpers/auditLog.helper");
 const logger       = require("../helpers/logger");
 const cache        = require("../helpers/cache.helper");
 const notifService = require("./notifications.service");
-const { Service, ServiceAttendanceSummary, ServiceResponse, User, Event } = require("../models");
+const { Service, ServiceAttendanceSummary, ServiceResponse, User, Event, Member } = require("../models");
+const { isEventPublished } = require("../helpers/eventVisibility.helper");
 const { syncServiceAttendanceSummary } = require("../helpers/attendanceSummary.helper");
 const { isScopedLeader } = require("../helpers/scopedLeader.helper");
 const AppError = require("../helpers/AppError");
@@ -22,6 +23,25 @@ const ensureStatusTransition = (current, next) => {
   if (current !== next && !SERVICE_STATUS_FLOW[current]?.includes(next)) {
     throw AppError.badRequest("INVALID_STATUS_TRANSITION", `Cannot change service status from '${current}' to '${next}'`);
   }
+};
+
+const serviceNotice = async (service, kind, transaction) => {
+  const users = await User.findAll({
+    where: { is_active: 1, is_deleted: 0, member_id: { [Op.ne]: null } }, attributes: ["id"],
+    include: [{ model: Member, as: "member", required: true, where: { status: "Active", is_deleted: 0 }, attributes: [] }],
+    transaction,
+  });
+  const messages = {
+    published: `“${service.title}” is open for pre-registration.`,
+    rescheduled: `The schedule for “${service.title}” changed. Open the calendar for details.`,
+    cancelled: `“${service.title}” was cancelled.`,
+  };
+  if (users.length) await notifService.notifyActivity({
+    userIds: users.map(({ id }) => id), type: `service_${kind}`, message: messages[kind],
+    reference_id: service.id, reference_type: "service",
+    transitionKey: kind === "rescheduled" ? service.updatedAt.toISOString() : kind,
+    transaction,
+  });
 };
 
 // ── Get All Services (paginated) ─────────────────────────────
@@ -127,7 +147,7 @@ exports.createService = async (data, createdBy) => {
 
   if (event_id) {
     const event = await Event.findOne({ where: { id: event_id, is_deleted: 0 } });
-    if (!event) throw AppError.notFound("RECORD_NOT_FOUND", "The linked event was not found");
+    if (!event || !isEventPublished(event)) throw AppError.notFound("RECORD_NOT_FOUND", "The linked published event was not found");
     const existingService = await Service.findOne({ where: { event_id } });
     if (existingService) throw AppError.conflict("EVENT_SERVICE_EXISTS", "This event already has an attendance service");
     if (service_date < event.start_date || (event.end_date && service_date > event.end_date)) {
@@ -135,7 +155,8 @@ exports.createService = async (data, createdBy) => {
     }
   }
 
-  const service = await Service.create({
+  const service = await sequelize.transaction(async (transaction) => {
+    const created = await Service.create({
     title,
     ...(gathering_type ? { gathering_type } : {}),
     service_date,
@@ -148,6 +169,9 @@ exports.createService = async (data, createdBy) => {
     event_id: event_id || null,
     response_deadline: response_deadline || null,
     status: status || "draft",
+    }, { transaction });
+    if (created.status === "published") await serviceNotice(created, "published", transaction);
+    return created;
   });
 
   auditLog.log({ userId: createdBy, action: "CREATE_SERVICE", targetTable: "services", targetId: service.id });
@@ -179,7 +203,7 @@ exports.updateService = async (id, data, updatedBy) => {
     const nextEventId = event_id === undefined ? lockedService.event_id : event_id;
     if (nextEventId) {
       const event = await Event.findOne({ where: { id: nextEventId, is_deleted: 0 }, transaction });
-      if (!event) throw AppError.notFound("RECORD_NOT_FOUND", "The linked event was not found");
+      if (!event || !isEventPublished(event)) throw AppError.notFound("RECORD_NOT_FOUND", "The linked published event was not found");
       const existingService = await Service.findOne({ where: { event_id: nextEventId }, transaction });
       if (existingService && Number(existingService.id) !== Number(id)) {
         throw AppError.conflict("EVENT_SERVICE_EXISTS", "This event already has an attendance service");
@@ -229,17 +253,25 @@ exports.updateService = async (id, data, updatedBy) => {
       }
     }
 
+    const previousStatus = lockedService.status;
+    const scheduleChanged = Object.entries({ service_date, service_time, end_time: data.end_time, venue: data.venue })
+      .some(([key, value]) => value !== undefined && (value || null) !== (lockedService[key] || null));
     await lockedService.update({
       ...(title               && { title }),
       ...(service_date        && { service_date }),
       // Coerce empty strings to null so clearing these fields stores NULL.
       ...(service_time        !== undefined && { service_time: service_time || null }),
+      ...(data.end_time      !== undefined && { end_time: data.end_time || null }),
+      ...(data.venue         !== undefined && { venue: data.venue || null }),
       ...(capacity            !== undefined && { capacity }),
       ...(total_parking_slots !== undefined && { total_parking_slots: total_parking_slots ?? null }),
       ...(event_id            !== undefined && { event_id: event_id || null }),
       ...(response_deadline   !== undefined && { response_deadline: response_deadline || null }),
       ...(status              && { status }),
     }, { transaction });
+    if (status === "published" && previousStatus === "draft") await serviceNotice(lockedService, "published", transaction);
+    else if (status === "cancelled" && previousStatus === "published") await serviceNotice(lockedService, "cancelled", transaction);
+    else if (scheduleChanged && lockedService.status === "published") await serviceNotice(lockedService, "rescheduled", transaction);
     return lockedService;
   });
 
@@ -251,6 +283,7 @@ exports.updateService = async (id, data, updatedBy) => {
   }
 
   auditLog.log({ userId: updatedBy, action: "UPDATE_SERVICE", targetTable: "services", targetId: id });
+  cache.keys("dashboard:*").forEach((key) => cache.del(key));
   return service;
 };
 
@@ -282,34 +315,23 @@ exports.updateStatus = async (id, status, updatedBy) => {
   const allowed = ["draft", "published", "completed", "cancelled"];
   if (!allowed.includes(status))
     throw AppError.badRequest("VALIDATION", "Invalid status value");
-
-  const service = await Service.findOne({ where: { id, is_deleted: 0 } });
-  if (!service) throw AppError.notFound("RECORD_NOT_FOUND", "Service not found");
-  ensureStatusTransition(service.status, status);
-
-  await service.update({ status });
-
-  // ── Publish notification — broadcast to all portal members ──
-  if (status === "published") {
-    try {
-      const portalUsers = await User.findAll({
-        where: { is_active: 1, member_id: { [Op.ne]: null } },
-        attributes: ["id"],
-      });
-      const userIds = portalUsers.map((u) => u.id);
-      if (userIds.length > 0) {
-        await notifService.bulkCreateNotifications(userIds, {
-          type:           "service_published",
-          message:        `Sunday service "${service.title}" is now open for pre-registration.`,
-          reference_id:   service.id,
-          reference_type: "service",
-        });
-      }
-    } catch (err) {
-      logger.error(err, "Publish notifications failed:")
+  const service = await sequelize.transaction(async (transaction) => {
+    const current = await Service.findOne({ where: { id, is_deleted: 0 }, transaction, lock: transaction.LOCK.UPDATE });
+    if (!current) throw AppError.notFound("RECORD_NOT_FOUND", "Service not found");
+    const previous = current.status;
+    if (previous === status) return current;
+    ensureStatusTransition(previous, status);
+    if (status === "published" && current.event_id) {
+      const event = await Event.findByPk(current.event_id, { transaction });
+      if (!isEventPublished(event)) throw AppError.conflict("EVENT_DRAFT", "Publish the linked event before publishing the service.");
     }
-  }
-
-  auditLog.log({ userId: updatedBy, action: "UPDATE_SERVICE_STATUS", targetTable: "services", targetId: id, newValues: { status } });
+    await current.update({ status }, { transaction });
+    if (status === "published" || (previous === "published" && status === "cancelled")) {
+      await serviceNotice(current, status, transaction);
+    }
+    await auditLog.log({ userId: updatedBy, action: "UPDATE_SERVICE_STATUS", targetTable: "services", targetId: id, newValues: { status } }, { transaction });
+    return current;
+  });
+  cache.keys("dashboard:*").forEach((key) => cache.del(key));
   return service;
 };

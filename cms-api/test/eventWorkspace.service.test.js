@@ -1,8 +1,10 @@
 "use strict";
 
-const mockTx = { commit: jest.fn(), rollback: jest.fn() };
+const mockTx = { LOCK: { UPDATE: "UPDATE" }, commit: jest.fn(), rollback: jest.fn() };
 jest.mock("../src/config/db", () => ({ transaction: jest.fn((cb) => cb(mockTx)) }));
 jest.mock("../src/helpers/auditLog.helper", () => ({ log: jest.fn() }));
+jest.mock("../src/services/notifications.service", () => ({ notifyActivity: jest.fn(async () => {}) }));
+jest.mock("../src/models/EventStaffAssignment.model", () => ({ findOne: jest.fn(), findAll: jest.fn(), create: jest.fn() }));
 jest.mock("../src/models", () => ({
   Event: { findByPk: jest.fn(), count: jest.fn() },
   EventCommittee: { findAll: jest.fn(), create: jest.fn() },
@@ -36,7 +38,10 @@ describe("Phase 4 — Event Workspace & Hybrid Finance Posting", () => {
     models.EventCashAdvance.findOne.mockResolvedValue({ id: 5, status: "requested", amount_released: 10000, update });
 
     await eventWorkspace.releaseCashAdvance(1, 5, { reference_number: "CV-001" }, { userId: 2 });
-    expect(update).toHaveBeenCalledWith(expect.objectContaining({ status: "released", reference_number: "CV-001" }));
+    expect(update).toHaveBeenCalledWith(
+      expect.objectContaining({ status: "released", reference_number: "CV-001" }),
+      expect.objectContaining({ transaction: expect.anything() }),
+    );
     expect(models.Expense.create).not.toHaveBeenCalled();
   });
 
@@ -74,8 +79,13 @@ describe("Phase 4 — Event Workspace & Hybrid Finance Posting", () => {
     expect(advUpdate).toHaveBeenCalledWith({ status: "liquidated" }, expect.any(Object));
     expect(liqUpdate).toHaveBeenCalledWith(expect.objectContaining({ status: "posted" }), expect.any(Object));
 
-    // Attempting a second post on already-posted liquidation must throw 409 conflict
-    models.EventLiquidation.findOne.mockResolvedValue({ id: 7, status: "posted", items: [] });
-    await expect(eventWorkspace.verifyAndPostLiquidation(1, 7, {}, { userId: 4 })).rejects.toMatchObject({ status: 409 });
+    // A retry after commit is an idempotent success and does not post again.
+    models.EventLiquidation.findOne.mockResolvedValue({
+      id: 7, status: "posted", items: [{ posted_expense_id: 501 }, { posted_expense_id: 502 }],
+    });
+    const retry = await eventWorkspace.verifyAndPostLiquidation(1, 7, {}, { userId: 4 });
+    expect(retry.already_posted).toBe(true);
+    expect(retry.posted_expense_ids).toEqual([501, 502]);
+    expect(models.Expense.create).toHaveBeenCalledTimes(2);
   });
 });

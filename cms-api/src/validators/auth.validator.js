@@ -43,3 +43,23 @@ exports.changePasswordSchema = Joi.object({
 exports.logoutSchema = Joi.object({
   refresh_token: Joi.string().optional(),
 });
+
+exports.requestMemberActivationSchema = Joi.object({
+  email: Joi.string().trim().email().max(150).required(),
+  name: Joi.string().trim().min(2).max(200).required(),
+});
+
+exports.confirmMemberActivationSchema = Joi.object({
+  token: Joi.string().hex().length(64).required(),
+  new_password: passwordSchema,
+});
+
+exports.memberActivationInvitationsSchema = Joi.object({
+  member_ids: Joi.array().items(Joi.number().integer().positive()).unique().min(1).max(25).required(),
+});
+
+exports.reviewMemberActivationSchema = Joi.object({
+  decision: Joi.string().valid("approve", "decline").required(),
+  member_id: Joi.number().integer().positive().when("decision", { is: "approve", then: Joi.required(), otherwise: Joi.forbidden() }),
+  reason: Joi.string().trim().min(5).max(500).required(),
+});

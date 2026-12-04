@@ -47,6 +47,8 @@ const NAV_GROUPS = {
   '/users': 'Administration',
   '/audit-logs': 'Administration',
   '/settings': 'Administration',
+  '/website-content': 'Administration',
+  '/portal': 'Overview',
   '/my-settings': 'Administration',
 };
 
@@ -98,6 +100,7 @@ export const MODULES = [
   ['/audit-logs', 'Activity log', 'Use filters to trace a specific action and its recorded history.'],
   ['/my-settings', 'My settings', 'Adjust your personal preferences and account settings.'],
   ['/settings', 'System settings', 'Review configuration values before saving changes.'],
+  ['/website-content', 'Website content', 'Update the public church pages, videos, and directory.'],
 ];
 export function getWorkspaceModule(pathname) {
   const entry = MODULES.find(([path]) => pathname === path || pathname.startsWith(`${path}/`));

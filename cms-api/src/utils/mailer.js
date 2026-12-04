@@ -146,3 +146,16 @@ exports.sendNotification = async ({ to, message }) => {
     htmlContent: `<!doctype html><html><body style="font-family:Arial,sans-serif;color:#0f172a"><p>${safeMessage}</p><p>Sign in to PLWM-MCC to view the related record.</p></body></html>`,
   });
 };
+
+exports.sendMemberActivation = async ({ to, activationUrl }) => {
+  const smtpFrom = process.env.SMTP_FROM;
+  if (!smtpFrom) throw new Error("[Mailer] SMTP_FROM env variable is not set.");
+  const match = smtpFrom.match(/^(.*?)\s*<(.+)>$/);
+  const sender = { name: match ? match[1].trim() : "PLWM-MCC", email: match ? match[2].trim() : smtpFrom.trim() };
+  return sendViaBrevo({
+    sender,
+    to: [{ email: to }],
+    subject: "Activate Your PLWM-MCC Member Account",
+    textContent: `Open this link to verify your email and continue member activation. The link expires in one hour.\n\n${activationUrl}\n\nIf you did not request this, you can ignore this email.`,
+  });
+};

@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import axiosInstance from '../../api/axiosInstance';
+import ModalDialog from '../common/ModalDialog';
+import { apiErrorMessage } from '../../utils/apiErrorMessage';
+import { createInventoryRequestKey } from '../../utils/inventoryRequestKey';
 import {
   blockInvalidDecimalKeys,
   blockInvalidIntegerKeys,
@@ -20,6 +23,10 @@ export default function InventoryOperationsPanel({ items = [], canManage = false
   const [extReports, setExtReports] = useState(null);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
+  const [returning, setReturning] = useState(null);
+  const [returnForm, setReturnForm] = useState({ quantity_returned: '', return_condition: 'Good', return_key: '' });
+  const [returnError, setReturnError] = useState('');
+  const [savingReturn, setSavingReturn] = useState(false);
 
   const [txForm, setTxForm] = useState({ item_id: '', quantity_delta: '', unit_cost: '', supplier: '', notes: '', create_finance_purchase_request: false });
   const [borForm, setBorForm] = useState({ item_id: '', borrower_name: '', quantity: '1', due_return_date: '', notes: '' });
@@ -87,23 +94,29 @@ export default function InventoryOperationsPanel({ items = [], canManage = false
     }
   };
 
-  const handleReturn = async (borrowing) => {
+  const openReturn = (borrowing) => {
     const remaining = Number(borrowing.quantity) - Number(borrowing.quantity_returned || 0);
-    const qtyStr = window.prompt(`Quantity returning (remaining: ${remaining}):`, String(remaining));
-    if (!qtyStr) return;
-    const cond = window.prompt('Return condition (Good, Fair, Poor, Damaged, Lost):', 'Good') || 'Good';
-    setError('');
+    setReturning({ ...borrowing, remaining });
+    setReturnForm({ quantity_returned: String(remaining), return_condition: 'Good', return_key: createInventoryRequestKey() });
+    setReturnError('');
+  };
+
+  const handleReturn = async (event) => {
+    event.preventDefault();
+    setSavingReturn(true);
+    setReturnError('');
     try {
-      await axiosInstance.post(`/inventory/borrowings/${borrowing.id}/return`, {
-        quantity_returned: parseInt(qtyStr, 10),
-        return_condition: cond,
+      await axiosInstance.post(`/inventory/borrowings/${returning.id}/return`, {
+        ...returnForm,
+        quantity_returned: Number(returnForm.quantity_returned),
       });
+      setReturning(null);
       setNotice('Item return reconciled in stock ledger.');
       await loadAll();
       onStockChanged?.();
     } catch (err) {
-      setError(err.response?.data?.message || 'Unable to process return.');
-    }
+      setReturnError(apiErrorMessage(err, 'Unable to process return.'));
+    } finally { setSavingReturn(false); }
   };
 
   const submitMaint = async (e) => {
@@ -144,7 +157,7 @@ export default function InventoryOperationsPanel({ items = [], canManage = false
         <div>
           <h2 style={S.title}>Asset Operations: Stock Ledger, Borrowing &amp; Maintenance</h2>
           <p style={S.subtitle}>
-            Transactional stock movements (non-negative stock guard), equipment borrowing &amp; return reconciliation, repair tracking, and valuation summary.
+            Record stock movements, loans, returns, and repairs.
           </p>
         </div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
@@ -249,8 +262,8 @@ export default function InventoryOperationsPanel({ items = [], canManage = false
                     <td style={S.td}>{b.due_return_date || '—'}</td>
                     <td style={S.td}><span style={b.is_overdue ? S.pillWarn : S.pill}>{b.effective_status || b.status}</span></td>
                     <td style={S.td}>
-                      {canManage && ['borrowed', 'partially_returned', 'overdue'].includes(b.effective_status || b.status) && (
-                        <button type="button" onClick={() => handleReturn(b)} style={S.smallBtn}>Record Return</button>
+                      {canManage && Number(b.quantity) > Number(b.quantity_returned || 0) && ['borrowed', 'partially_returned', 'overdue', 'damaged', 'lost'].includes(b.effective_status || b.status) && (
+                        <button type="button" onClick={() => openReturn(b)} style={S.smallBtn}>Record Return</button>
                       )}
                     </td>
                   </tr>
@@ -326,6 +339,26 @@ export default function InventoryOperationsPanel({ items = [], canManage = false
           </div>
         </div>
       )}
+      <ModalDialog open={Boolean(returning)} onClose={() => !savingReturn && setReturning(null)} title="Record equipment return" maxWidth={500}>
+        <form onSubmit={handleReturn} style={{ display: 'grid', gap: 12 }}>
+          <p>{returning?.item?.name} · {returning?.remaining} outstanding</p>
+          <label>Quantity
+            <input type="number" min="1" max={returning?.remaining} required value={returnForm.quantity_returned} style={S.input}
+              onChange={event => setReturnForm(current => ({ ...current, quantity_returned: event.target.value, return_key: createInventoryRequestKey() }))} />
+          </label>
+          <label>Condition
+            <select value={returnForm.return_condition} style={S.input}
+              onChange={event => setReturnForm(current => ({ ...current, return_condition: event.target.value, return_key: createInventoryRequestKey() }))}>
+              {['Good', 'Fair', 'Poor', 'Damaged', 'Lost'].map(condition => <option key={condition}>{condition}</option>)}
+            </select>
+          </label>
+          {returnError && <p role="alert">{returnError}</p>}
+          <div style={{ display: 'flex', justifyContent: 'flex-end', flexWrap: 'wrap', gap: 8 }}>
+            <button className="mcc-btn-secondary" type="button" disabled={savingReturn} onClick={() => setReturning(null)}>Cancel</button>
+            <button className="mcc-btn-primary" type="submit" disabled={savingReturn}>{savingReturn ? 'Saving…' : 'Confirm return'}</button>
+          </div>
+        </form>
+      </ModalDialog>
     </section>
   );
 }

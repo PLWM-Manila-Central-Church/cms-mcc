@@ -22,13 +22,13 @@ const latestSunday = (today) => {
 
 const readingDateOnly = (value) => (value instanceof Date ? value.toISOString().slice(0, 10) : String(value || "").slice(0, 10));
 
-const getMonthDays = (month) => {
+const getMonthDays = (month, plan = PLAN) => {
   if (!MONTH_PATTERN.test(String(month || ""))) {
     throw new Error("month must be formatted YYYY-MM");
   }
   const [year, monthNumber] = month.split("-").map(Number);
   const total = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
-  const readings = PLAN.months[month] || {};
+  const readings = plan?.months?.[month] || {};
 
   return Array.from({ length: total }, (_, index) => {
     const date = iso(year, monthNumber, index + 1);
@@ -47,9 +47,9 @@ const getMonthDays = (month) => {
   });
 };
 
-const getMonthTarget = (month) => getMonthDays(month).filter((day) => !day.placeholder).length;
+const getMonthTarget = (month, plan) => getMonthDays(month, plan).filter((day) => !day.placeholder).length;
 
-const getTodayReading = (date) => (PLAN.months[String(date).slice(0, 7)] || {})[date] || null;
+const getTodayReading = (date, plan = PLAN) => plan?.months?.[String(date).slice(0, 7)]?.[date] || null;
 
 const resolveMemoryVerse = ({ today, groupId, verses = [] }) => {
   const currentSunday = latestSunday(today);
@@ -66,12 +66,13 @@ const resolveMemoryVerse = ({ today, groupId, verses = [] }) => {
   };
 };
 
-const summarizeMonth = ({ members = [], progress = [], month }) => {
-  const target = getMonthTarget(month);
+const summarizeMonth = ({ members = [], progress = [], month, plan }) => {
+  const target = getMonthTarget(month, plan);
   const completedByMember = new Map();
 
   for (const row of progress) {
-    if (readingDateOnly(row.reading_date).slice(0, 7) !== month) continue;
+    const date = readingDateOnly(row.reading_date);
+    if (date.slice(0, 7) !== month || !getTodayReading(date, plan)) continue;
     const memberId = Number(row.member_id);
     completedByMember.set(memberId, (completedByMember.get(memberId) || 0) + 1);
   }

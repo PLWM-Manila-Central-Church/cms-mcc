@@ -5,6 +5,9 @@ jest.mock("../src/models", () => ({
   CellGroup: { findAll: jest.fn() },
   CellGroupMeeting: { findAll: jest.fn(), create: jest.fn(), findOne: jest.fn() },
   CellGroupMeetingAttendance: { findOrCreate: jest.fn() },
+  UserLeaderAssignment: { findAll: jest.fn() },
+  User: { findAll: jest.fn() },
+  Role: {},
   Service: { findOne: jest.fn(), create: jest.fn() },
   ServiceRecurrenceRule: { findAll: jest.fn(), create: jest.fn(), findOne: jest.fn() },
   ServiceProgramItem: { findAll: jest.fn(), create: jest.fn(), findOne: jest.fn() },
@@ -22,10 +25,17 @@ describe("Phase 6 — Cell Group Meetings & Service Programs / Conflict Detectio
 
   test("getCellGroupHealthAlerts identifies leaderless and quiet cell groups", async () => {
     models.CellGroup.findAll.mockResolvedValue([
-      { id: 1, name: "Lakefront A", area: "South", leader_user_id: 2 },
-      { id: 2, name: "Eastbrook", area: "East", leader_user_id: null },
+      { id: 1, name: "Lakefront A", area: "South", leader_user_id: null },
+      { id: 2, name: "Eastbrook", area: "East", leader_user_id: 3 },
     ]);
     models.CellGroupMeeting.findAll.mockResolvedValue([{ cell_group_id: 1 }]);
+    models.UserLeaderAssignment.findAll.mockResolvedValue([{ user_id: 2 }]);
+    models.User.findAll.mockResolvedValue([
+      { id: 2, role: { role_name: "Leader" }, member: { first_name: "Jane", last_name: "Leader" }, is_active: 1,
+        leaderAssignments: [{ scope_type: "cell_group", scope_id: 1, is_active: 1 }] },
+      { id: 3, role: { role_name: "Cell Group Leader" }, is_active: 1, leads_cell_group_id: 2,
+        leaderAssignments: [{ scope_type: "cell_group", scope_id: 2, is_active: 0, revoked_at: new Date() }] },
+    ]);
 
     const res = await cellMeetings.getCellGroupHealthAlerts();
     expect(res.leaderless_count).toBe(1);

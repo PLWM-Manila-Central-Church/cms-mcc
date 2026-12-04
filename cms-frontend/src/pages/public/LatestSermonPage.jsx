@@ -1,3 +1,4 @@
+import { PublicCopy, useWebsiteContent } from './websiteContent';
 import { Link } from 'react-router-dom';
 import PublicLayout, { PlaylistEmbed } from './PublicLayout';
 import MonoIcon from '../../components/common/MonoIcon';
@@ -8,6 +9,7 @@ const C = { navy:'#0B2447', blue:'#1565C0', gold:'#C9A84C', white:'#fff', off:'#
 const PLAYLIST_ID = 'PLT0Pgr_m_NoI2Y9-ACC5Je43gHaGHEyKK';
 
 export default function LatestSermonPage() {
+  const playlist = useWebsiteContent('latest-sermon.playlist', PLAYLIST_ID);
   return (
     <PublicLayout>
       <div className="page-hero">
@@ -16,8 +18,8 @@ export default function LatestSermonPage() {
           <Link to="/sermon">Sermon</Link> /&nbsp;
           <span>Latest Sermon</span>
         </div>
-        <h1>Latest Sermon</h1>
-        <p>The most recent sermon from Manila Central Church — PLWM</p>
+        <h1><PublicCopy field="latest-sermon.copy-1">Latest Sermon</PublicCopy></h1>
+        <p><PublicCopy field="latest-sermon.copy-2">The most recent sermon from Manila Central Church — PLWM</PublicCopy></p>
       </div>
 
       <section style={{ background: C.white, padding: '72px 24px' }}>
@@ -25,7 +27,7 @@ export default function LatestSermonPage() {
           {/* Main playlist player */}
           <div style={{ marginBottom: 36 }}>
             <PlaylistEmbed
-              playlistId={PLAYLIST_ID}
+              playlistId={playlist}
               title="Latest Sermons — Manila Central Church (PLWM)"
               start={227}
             />
@@ -53,7 +55,7 @@ export default function LatestSermonPage() {
           <div style={{ background: C.navy, borderRadius: 14, padding: '24px 28px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 20, flexWrap: 'wrap' }}>
             <div>
               <div style={{ fontFamily:"'Lora',serif", fontSize:'1.05rem', color:'#fff', fontWeight:700, marginBottom:6 }}>More Sermon Resources</div>
-              <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.55)', lineHeight: 1.6 }}>Watch Sunday sermons or the Christian Life Seminar series.</p>
+              <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.55)', lineHeight: 1.6 }}><PublicCopy field="latest-sermon.copy-3">Watch Sunday sermons or the Christian Life Seminar series.</PublicCopy></p>
             </div>
             <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
               <Link to="/sermon/sunday">

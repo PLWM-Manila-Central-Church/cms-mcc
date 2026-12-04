@@ -3,6 +3,9 @@
 const portalService = require("../services/member-portal.service");
 const ministryScheduleService = require("../services/ministrySchedule.service");
 const bibleReadingService = require("../services/bibleReading.service");
+const annualReading = require("../services/bibleReadingYear.service");
+const { storeReadingProof, deleteStoredFile, sendStoredUpload } = require("../middlewares/upload-s3");
+const logger = require("../helpers/logger");
 
 const requireMember = (req, res) => {
   if (!req.user.memberId) {
@@ -209,6 +212,39 @@ exports.toggleMyBibleReading = async (req, res, next) => {
     const data = await bibleReadingService.toggleDay(memberId, req.params.date);
     res.json({ success: true, data });
   } catch (err) { next(err); }
+};
+
+exports.setMyBibleReading = async (req, res, next) => {
+  const memberId = requireMember(req, res);
+  if (!memberId) return;
+  try {
+    const data = await bibleReadingService.setDay(memberId, req.params.date, req.body.completed);
+    res.json({ success: true, data });
+  } catch (error) { next(error); }
+};
+
+exports.submitMyReadingProof = async (req, res, next) => {
+  if (!requireMember(req, res)) return;
+  let key;
+  try {
+    annualReading.yearValue(req.params.year);
+    key = await storeReadingProof(req.file);
+    if (!key) return res.status(400).json({ message: "Upload a valid JPEG, PNG, WebP image or PDF." });
+    const data = await annualReading.submitProof(req.params.year, req.user, key);
+    return res.status(201).json({ success: true, data });
+  } catch (error) {
+    if (key) await deleteStoredFile(key).catch((failure) => logger.error(failure, "Reading evidence upload cleanup failed"));
+    return next(error);
+  }
+};
+
+exports.downloadMyReadingProof = async (req, res, next) => {
+  const memberId = requireMember(req, res);
+  if (!memberId) return;
+  try {
+    const proof = await annualReading.getProof(req.params.id, memberId);
+    return await sendStoredUpload(proof.storage_key, res, { cacheControl: "private, no-store" });
+  } catch (error) { return next(error); }
 };
 
 exports.getMyMemoryVerse = async (req, res, next) => {

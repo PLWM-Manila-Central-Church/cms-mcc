@@ -1,4 +1,5 @@
-  import { useState, useEffect, useRef } from 'react';
+import { PublicCopy, useWebsiteContent } from './websiteContent';
+import { useState, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import PublicLayout from './PublicLayout';
 import PublicIcon from './PublicIcon';
@@ -12,6 +13,18 @@ const BIBLE_SEMINAR_TOPICS = [
   { n: '3', title: "What Is God's Purpose in Choosing Israel?" },
   { n: '4', title: 'Our History and the Future Through the Bible' },
   { n: '5', title: "What Is the End of Human History and God's Kingdom?" },
+];
+const gatheringStyles = [
+  { tag: 'PH', langColor: '#c62828' },
+  { tag: 'KR', langColor: C.blue },
+  { icon: 'book', langColor: '#5c35b5' },
+  { icon: 'house', langColor: '#c07b0a' },
+];
+const defaultGatherings = [
+  { lang: 'Filipino Service', time: 'Sunday 9:30–11:10 AM', title: 'Filipino Sunday Sermon Service', pastor: 'Sr. Pastor Park Heung Soon', loc: 'Main Hall (3rd Floor)' },
+  { lang: 'Korean Service', time: 'Sunday 2:00–4:00 PM', title: 'Korean Sunday Sermon Service', pastor: 'Sr. Pastor Park Heung Soon', loc: 'Medium Hall (2nd Floor)' },
+  { lang: 'Midweek Service', time: 'Wednesday 7:00–9:00 PM', title: 'Wednesday Midweek Sermon', pastor: 'Pastor Jayson Rolusta', loc: 'Main Hall (3rd Floor)' },
+  { lang: 'Youth & Young Adults', time: 'Saturday 2:00 PM & 7:00 PM', title: 'HS & YAG Fellowships', pastor: 'Evg. Romnick Dadangue', loc: 'Medium Hall (2nd Floor)' },
 ];
 
 function Reveal({ children, delay = 0 }) {
@@ -30,7 +43,7 @@ function Reveal({ children, delay = 0 }) {
 }
 
 
-function HeroVideo() {
+function HeroVideo({ videoId }) {
   const containerRef = useRef(null);
   const playerRef    = useRef(null);
   const intervalRef  = useRef(null);
@@ -51,7 +64,7 @@ function HeroVideo() {
       const mount = document.createElement('div');
       container.appendChild(mount);
       playerRef.current = new window.YT.Player(mount, {
-        videoId:    '4v-66wXlQCE',
+        videoId,
         playerVars: {
           autoplay:       1,
           mute:           1,
@@ -110,7 +123,7 @@ function HeroVideo() {
         playerRef.current = null;
       }
     };
-  }, []);
+  }, [videoId]);
 
   return (
     <div ref={containerRef} className="public-home-video" aria-hidden="true" />
@@ -118,6 +131,11 @@ function HeroVideo() {
 }
 
 export default function HomePage() {
+  const heroVideo = useWebsiteContent('home.hero-video', '4v-66wXlQCE');
+  const topics = useWebsiteContent('bible-seminar.topics', BIBLE_SEMINAR_TOPICS);
+  const gatherings = useWebsiteContent('home.gatherings', defaultGatherings).map((entry, index) => ({
+    ...entry, ...(gatheringStyles[index] || { icon: 'book', langColor: C.blue }),
+  }));
   const [cgCount, setCgCount] = useState(null);
   const [showVideo, setShowVideo] = useState(false);
   const [liveEvents, setLiveEvents] = useState([]);
@@ -147,7 +165,7 @@ export default function HomePage() {
         {/* ── HERO ── */}
         <section style={{ background: C.navy, minHeight: '100vh', position: 'relative', overflow: 'hidden', display: 'flex', alignItems: 'center', padding: '60px 24px 80px' }}>
           {/* Video background (desktop only) — loops from start point via YT IFrame API */}
-          {showVideo && <HeroVideo />}
+          {showVideo && <HeroVideo videoId={heroVideo} />}
 
           {/* Overlay */}
           <div style={{ position: 'absolute', inset: 0, zIndex: 1, background: 'linear-gradient(to bottom, rgba(11,36,71,0.88) 0%, rgba(11,36,71,0.78) 40%, rgba(11,36,71,0.88) 100%)' }} />
@@ -164,20 +182,20 @@ export default function HomePage() {
             </div>
 
             <h1 style={{ fontFamily: "'Lora',serif", fontSize: 'clamp(2rem,5vw,3.4rem)', fontWeight: 700, color: '#fff', marginBottom: 8, animation: 'fadeUp 0.7s ease 0.1s both', lineHeight: 1.2 }}>
-              Welcome to Our <em style={{ color: C.gold, fontStyle: 'normal' }}>Church</em>
+              <PublicCopy field="home.hero-welcome">Welcome to Our</PublicCopy>{' '}<em style={{ color: C.gold, fontStyle: 'normal' }}><PublicCopy field="home.hero-accent">Church</PublicCopy></em>
             </h1>
 
-            <p style={{ fontFamily: "'Lora',serif", fontStyle: 'italic', fontSize: 'clamp(0.9rem,2vw,1.1rem)', color: 'rgba(255,255,255,0.82)', marginBottom: 16, animation: 'fadeUp 0.7s ease 0.15s both' }}>
+            <p style={{ fontFamily: "'Lora',serif", fontStyle: 'italic', fontSize: 'clamp(0.9rem,2vw,1.1rem)', color: 'rgba(255,255,255,0.82)', marginBottom: 16, animation: 'fadeUp 0.7s ease 0.15s both' }}><PublicCopy field="home.copy-1">
               Join us in Sermons, Fellowships, and Retreats
-            </p>
+            </PublicCopy></p>
 
-            <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.72)', marginBottom: 32, fontStyle: 'italic', animation: 'fadeUp 0.7s ease 0.2s both' }}>
+            <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.72)', marginBottom: 32, fontStyle: 'italic', animation: 'fadeUp 0.7s ease 0.2s both' }}><PublicCopy field="home.copy-2">
               "I shall not die, but live, and declare the works of the LORD" — Psalm 118:17
-            </p>
+            </PublicCopy></p>
 
-            <p style={{ fontSize: 16, color: 'rgba(255,255,255,0.88)', marginBottom: 40, maxWidth: 480, margin: '0 auto 40px', animation: 'fadeUp 0.7s ease 0.25s both', lineHeight: 1.7 }}>
+            <p style={{ fontSize: 16, color: 'rgba(255,255,255,0.88)', marginBottom: 40, maxWidth: 480, margin: '0 auto 40px', animation: 'fadeUp 0.7s ease 0.25s both', lineHeight: 1.7 }}><PublicCopy field="home.copy-3">
               A community rooted in faith, love, and mission — serving Manila and the Philippines for His glory.
-            </p>
+            </PublicCopy></p>
 
             {/* Cellgroups stat */}
             <div style={{ display: 'inline-flex', alignItems: 'center', gap: 16, marginBottom: 40, border: '1px solid rgba(255,255,255,0.14)', borderRadius: 14, padding: '18px 36px', background: 'rgba(255,255,255,0.05)', backdropFilter: 'blur(8px)', animation: 'fadeUp 0.7s ease 0.3s both' }}>
@@ -214,9 +232,9 @@ export default function HomePage() {
         <section className="public-home-hero">
           <div className="public-home-hero-inner">
             <div className="public-home-intro">
-              <p className="public-home-affiliation">Philippine Life Word Mission</p>
-              <h1>Manila Central Church</h1>
-              <p>Join us for sermons, Bible study, and fellowship.</p>
+              <p className="public-home-affiliation"><PublicCopy field="home.copy-4">Philippine Life Word Mission</PublicCopy></p>
+              <h1><PublicCopy field="home.church-name">Manila Central Church</PublicCopy></h1>
+              <p><PublicCopy field="home.copy-5">Join us for sermons, Bible study, and fellowship.</PublicCopy></p>
               <div className="public-home-actions">
                 <Link to="/introduction">Get to know our church</Link>
                 <Link to="/sermon/latest">Watch the latest sermon</Link>
@@ -249,18 +267,13 @@ export default function HomePage() {
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12, fontSize: 11, fontWeight: 700, letterSpacing: 2, textTransform: 'uppercase', color: C.blue }}>
                 <span style={{ width: 20, height: 2, background: C.blue, borderRadius: 2, display: 'inline-block' }} />Weekly Schedule
               </div>
-              <h2 style={{ fontFamily: "'Lora',serif", fontSize: 'clamp(1.6rem,3vw,2.3rem)', fontWeight: 700, color: C.text, marginBottom: 8 }}>Church Gatherings Schedule</h2>
-              <p style={{ fontSize: 15, color: C.muted }}>Join us every week for worship, Word, and fellowship.</p>
+              <h2 style={{ fontFamily: "'Lora',serif", fontSize: 'clamp(1.6rem,3vw,2.3rem)', fontWeight: 700, color: C.text, marginBottom: 8 }}><PublicCopy field="home.copy-6">Church Gatherings Schedule</PublicCopy></h2>
+              <p style={{ fontSize: 15, color: C.muted }}><PublicCopy field="home.copy-7">Join us every week for worship, Word, and fellowship.</PublicCopy></p>
             </div>
           </Reveal>
 
           <div className="pub-2col" style={{ gap: 14 }}>
-            {[
-              { tag: 'PH', lang: 'Filipino Service', langColor: '#c62828', time: 'Sunday 9:30–11:10 AM', title: 'Filipino Sunday Sermon Service', pastor: 'Sr. Pastor Park Heung Soon', loc: 'Main Hall (3rd Floor)' },
-              { tag: 'KR', lang: 'Korean Service',   langColor: C.blue,    time: 'Sunday 2:00–4:00 PM', title: 'Korean Sunday Sermon Service', pastor: 'Sr. Pastor Park Heung Soon', loc: 'Medium Hall (2nd Floor)' },
-              { icon: 'book', lang: 'Midweek Service',  langColor: '#5c35b5', time: 'Wednesday 7:00–9:00 PM', title: 'Wednesday Midweek Sermon', pastor: 'Pastor Jayson Rolusta', loc: 'Main Hall (3rd Floor)' },
-              { icon: 'house', lang: 'Youth & Young Adults', langColor: '#c07b0a', time: 'Saturday 2:00 PM & 7:00 PM', title: 'HS & YAG Fellowships', pastor: 'Evg. Romnick Dadangue', loc: 'Medium Hall (2nd Floor)' },
-            ].map((s, i) => (
+            {gatherings.map((s, i) => (
               <Reveal key={i} delay={i * 0.08}>
                 <div style={{ background: C.off, border: `1.5px solid ${C.border}`, borderRadius: 12, padding: 20, transition: 'all 0.22s', cursor: 'default' }}
                   onMouseEnter={e => { e.currentTarget.style.background = '#fff'; e.currentTarget.style.borderColor = 'rgba(21,101,192,0.35)'; e.currentTarget.style.boxShadow = '0 4px 20px rgba(11,36,71,0.09)'; }}
@@ -290,7 +303,7 @@ export default function HomePage() {
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12, fontSize: 11, fontWeight: 700, letterSpacing: 2, textTransform: 'uppercase', color: C.blue }}>
                 <span style={{ width: 20, height: 2, background: C.blue, borderRadius: 2, display: 'inline-block' }} />Events & Announcements
               </div>
-              <h2 style={{ fontFamily: "'Lora',serif", fontSize: 'clamp(1.6rem,3vw,2.3rem)', fontWeight: 700, color: C.text, marginBottom: 8 }}>Events / Announcements</h2>
+              <h2 style={{ fontFamily: "'Lora',serif", fontSize: 'clamp(1.6rem,3vw,2.3rem)', fontWeight: 700, color: C.text, marginBottom: 8 }}><PublicCopy field="home.copy-8">Events / Announcements</PublicCopy></h2>
             </div>
           </Reveal>
 
@@ -308,11 +321,16 @@ export default function HomePage() {
             ) : liveEvents.map((ev, i) => {
               const CAT_COLORS = ['linear-gradient(135deg,#0B2447,#1A3D72)', 'linear-gradient(135deg,#14305E,#0B2447)', 'linear-gradient(135deg,#1a3d2e,#0f2416)', 'linear-gradient(135deg,#4a1a1a,#2d0f0f)', 'linear-gradient(135deg,#1a3a5e,#0f1e3a)'];
               const bg = CAT_COLORS[i % CAT_COLORS.length];
-              const catName = ev.category?.name || 'Event';
+              const catName = ev.timing === 'current' ? 'Happening now' : ev.category?.name || 'Event';
               const fmtDate = (d) => { if (!d) return ''; const dt = new Date(d + 'T00:00:00'); return dt.toLocaleDateString('en-PH', { month: 'short', day: 'numeric' }); };
               const dateStr = ev.end_date && ev.end_date !== ev.start_date
                 ? `${fmtDate(ev.start_date)}–${fmtDate(ev.end_date)}`
                 : fmtDate(ev.start_date);
+              const schedule = [ev.start_time, ev.end_time].filter(Boolean).map((time) => {
+                const [hour, minute] = time.split(':');
+                const hourNumber = Number(hour);
+                return `${hourNumber % 12 || 12}:${minute} ${hourNumber < 12 ? 'AM' : 'PM'}`;
+              }).join('–');
               return (
                 <div key={ev.id} style={{ flexShrink: 0, width: 250, background: '#fff', border: `1.5px solid ${C.border}`, borderRadius: 12, overflow: 'hidden', transition: 'all 0.22s', cursor: 'default' }}
                   onMouseEnter={e => { e.currentTarget.style.borderColor = C.blue; e.currentTarget.style.boxShadow = '0 8px 28px rgba(11,36,71,0.13)'; e.currentTarget.style.transform = 'translateY(-3px)'; }}
@@ -325,7 +343,11 @@ export default function HomePage() {
                   <div style={{ padding: 16 }}>
                     <div style={{ fontFamily: "'Lora',serif", fontSize: '0.92rem', fontWeight: 600, color: C.text, lineHeight: 1.4, marginBottom: 6 }}>{ev.title}</div>
                     {ev.location && <div style={{ fontSize: 11.5, color: C.muted, marginBottom: 12, display: 'flex', alignItems: 'center', gap: 5 }}><MonoIcon name="location" size={13} /> {ev.location}</div>}
-                    <a href="/bible-seminar" style={{ display: 'block', background: C.blue, color: '#fff', border: 'none', borderRadius: 7, padding: '8px 0', width: '100%', fontSize: 13, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', textAlign: 'center', textDecoration: 'none' }}>Learn More</a>
+                    {(schedule || ev.description) && <details>
+                      <summary aria-label={`Event details for ${ev.title}`} style={{ background: C.blue, color: '#fff', borderRadius: 7, padding: '8px 12px', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>Event details</summary>
+                      {schedule && <p style={{ margin: '10px 0 0', fontSize: 13, color: C.text }}>{schedule} Manila time</p>}
+                      {ev.description && <p style={{ margin: '8px 0 0', color: C.sub, fontSize: 13, whiteSpace: 'pre-line', overflowWrap: 'anywhere' }}>{ev.description}</p>}
+                    </details>}
                   </div>
                 </div>
               );
@@ -344,16 +366,16 @@ export default function HomePage() {
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12, fontSize: 11, fontWeight: 700, letterSpacing: 2, textTransform: 'uppercase', color: C.blue }}>
                   <span style={{ width: 20, height: 2, background: C.blue, borderRadius: 2, display: 'inline-block' }} />Bible Seminar
                 </div>
-                <h2 style={{ fontFamily: "'Lora',serif", fontSize: 'clamp(1.6rem,3vw,2.3rem)', fontWeight: 700, color: C.text, marginBottom: 16, lineHeight: 1.25 }}>
+                <h2 style={{ fontFamily: "'Lora',serif", fontSize: 'clamp(1.6rem,3vw,2.3rem)', fontWeight: 700, color: C.text, marginBottom: 16, lineHeight: 1.25 }}><PublicCopy field="home.copy-9">
                   Are you looking for answers about life and eternal life?
-                </h2>
-                <p style={{ fontSize: 15, color: C.sub, lineHeight: 1.75, marginBottom: 24 }}>
+                </PublicCopy></h2>
+                <p style={{ fontSize: 15, color: C.sub, lineHeight: 1.75, marginBottom: 24 }}><PublicCopy field="home.copy-10">
                   The Bible Seminar covers 5 sessions that share the Gospel message — exploring how the Bible is true and how God saved us through Jesus Christ.
-                </p>
+                </PublicCopy></p>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 28 }}>
-                  {BIBLE_SEMINAR_TOPICS.map(t => (
-                    <div key={t.n} style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
-                      <div style={{ width: 24, height: 24, background: C.navy, color: '#fff', borderRadius: 6, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 700, flexShrink: 0, marginTop: 1 }}>{t.n}</div>
+                  {topics.map((t, index) => (
+                    <div key={index} style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
+                      <div style={{ width: 24, height: 24, background: C.navy, color: '#fff', borderRadius: 6, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 11, fontWeight: 700, flexShrink: 0, marginTop: 1 }}>{index + 1}</div>
                       <span style={{ fontSize: 14, color: C.sub, lineHeight: 1.4 }}>{t.title}</span>
                     </div>
                   ))}
@@ -419,17 +441,17 @@ export default function HomePage() {
               <div>
                 <div style={{ background: C.navy, borderRadius: 12, padding: '20px 22px', marginBottom: 24, position: 'relative', overflow: 'hidden' }}>
                   <div style={{ position: 'absolute', right: 12, top: -10, fontFamily: "'Lora',serif", fontSize: 80, color: 'rgba(255,255,255,0.06)', lineHeight: 1 }}>"</div>
-                  <p style={{ fontFamily: "'Lora',serif", fontSize: '1.05rem', color: '#fff', lineHeight: 1.6, marginBottom: 8 }}>
+                  <p style={{ fontFamily: "'Lora',serif", fontSize: '1.05rem', color: '#fff', lineHeight: 1.6, marginBottom: 8 }}><PublicCopy field="home.copy-11">
                     "I shall not die, but live, And declare the works of the LORD."
-                  </p>
+                  </PublicCopy></p>
                   <span style={{ fontSize: 12, color: C.gold, fontWeight: 700 }}>— Psalm 118:17</span>
                 </div>
-                <p style={{ fontSize: 15, color: C.sub, lineHeight: 1.75, marginBottom: 20 }}>
+                <p style={{ fontSize: 15, color: C.sub, lineHeight: 1.75, marginBottom: 20 }}><PublicCopy field="home.copy-12">
                   Manila Central Church stands as the mother church of PLWM — the Philippine Life Word Mission. Through faithful ministry, we have grown to plant churches and establish mission branches across every region of the Philippines.
-                </p>
-                <p style={{ fontSize: 13, color: C.blue, fontWeight: 700, fontStyle: 'italic', marginBottom: 20 }}>
+                </PublicCopy></p>
+                <p style={{ fontSize: 13, color: C.blue, fontWeight: 700, fontStyle: 'italic', marginBottom: 20 }}><PublicCopy field="home.copy-13">
                   Vision 26/800 · "Love One Another" · One Mind | Obedience | Sacrifice
-                </p>
+                </PublicCopy></p>
                 <div style={{ display: 'flex', gap: 16 }}>
                   {[['108', 'PLWM Churches'], ['60', 'Mission Branches'], ['3', 'Major Islands']].map(([num, label]) => (
                     <div key={label} style={{ flex: 1, background: '#fff', border: `1.5px solid ${C.border}`, borderRadius: 10, padding: 16, textAlign: 'center' }}>
@@ -491,9 +513,9 @@ export default function HomePage() {
               </div>
             ))}
           </div>
-          <p style={{ fontSize: 15, color: 'rgba(255,255,255,0.58)', marginBottom: 32, lineHeight: 1.7 }}>
+          <p style={{ fontSize: 15, color: 'rgba(255,255,255,0.58)', marginBottom: 32, lineHeight: 1.7 }}><PublicCopy field="home.copy-14">
             Join our community and experience the joy of Fellowship, Sermon, and Retreats. Every person belongs here.
-          </p>
+          </PublicCopy></p>
           <Link to="/introduction">
             <button style={{ background: C.gold, color: C.navy, border: 'none', fontWeight: 700, padding: '15px 36px', borderRadius: 8, fontSize: 15, cursor: 'pointer', fontFamily: 'inherit' }}>
               Learn More →

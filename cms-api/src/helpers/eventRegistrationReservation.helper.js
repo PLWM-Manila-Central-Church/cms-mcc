@@ -3,6 +3,7 @@
 const { Op } = require("sequelize");
 const sequelize = require("../config/db");
 const AppError = require("./AppError");
+const { isEventPublished, eventTiming } = require("./eventVisibility.helper");
 const { Event, EventRegistration, Member } = require("../models");
 
 const normalizeSlot = (value, label) => {
@@ -23,7 +24,8 @@ const lockOpenEvent = async (eventId, transaction, { checkRegistrationDeadline =
   });
   if (!event) throw AppError.notFound("RECORD_NOT_FOUND", "Event not found");
 
-  if (!["Upcoming", "Ongoing"].includes(event.status)) {
+  if (!isEventPublished(event) || !["Upcoming", "Ongoing"].includes(event.status)
+    || (checkRegistrationDeadline && event.start_date && eventTiming(event) === "past")) {
     throw AppError.badRequest("VALIDATION", "Event is not open for registration");
   }
   if (checkRegistrationDeadline && event.registration_deadline && new Date() > new Date(event.registration_deadline)) {

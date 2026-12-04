@@ -5,10 +5,13 @@ const sequelize = require("../config/db");
 const AppError = require("../helpers/AppError");
 const auditLog = require("../helpers/auditLog.helper");
 const permissionCache = require("../helpers/permissionCache.helper");
+const { availableQuantity } = require("../helpers/inventoryAvailability.helper");
+const { notifyActivity } = require("./notifications.service");
 const {
   InventoryItem,
   InventoryTransaction,
   InventoryBorrowing,
+  InventoryRequest,
   InventoryMaintenance,
   Expense,
   ExpenseCategory,
@@ -30,7 +33,7 @@ exports.listItemOptions = async ({ search = "", limit = 500 } = {}) => {
   }
   return safeFind(InventoryItem, {
     where,
-    attributes: ["id", "name", "item_code", "unit", "quantity", "item_type", "status"],
+    attributes: ["id", "name", "item_code", "unit", "quantity", "reserved_quantity", "item_type", "status"],
     order: [["name", "ASC"]],
     limit: Math.min(500, Math.max(1, parseInt(limit, 10) || 500)),
   });
@@ -62,8 +65,8 @@ exports.recordStockMovement = async (payload, user) => {
     if (!item) throw AppError.notFound("RECORD_NOT_FOUND", "Inventory item not found");
 
     const nextQty = Number(item.quantity || 0) + delta;
-    if (nextQty < 0) {
-      throw AppError.badRequest("INSUFFICIENT_STOCK", `Cannot reduce stock below 0 (current: ${item.quantity}, requested change: ${delta}).`);
+    if (delta < 0 && -delta > availableQuantity(item)) {
+      throw AppError.badRequest("INSUFFICIENT_STOCK", `Only ${availableQuantity(item)} unreserved unit(s) are available.`);
     }
 
     let financeExpenseId = null;
@@ -232,8 +235,11 @@ exports.createBorrowing = async (payload, user) => {
     });
     if (!item) throw AppError.notFound("RECORD_NOT_FOUND", "Inventory item not found");
     const nextQty = Number(item.quantity || 0) - qty;
-    if (nextQty < 0) {
-      throw AppError.badRequest("INSUFFICIENT_STOCK", `Only ${item.quantity} unit(s) available to borrow.`);
+    if (item.status === "Under Repair" || item.item_type === "consumable") {
+      throw AppError.badRequest("ITEM_NOT_BORROWABLE", "Choose a reusable item that is available to borrow.");
+    }
+    if (qty > availableQuantity(item)) {
+      throw AppError.badRequest("INSUFFICIENT_STOCK", `Only ${availableQuantity(item)} unreserved unit(s) are available to borrow.`);
     }
 
     await item.update({ quantity: nextQty, status: deriveStockStatus(item, nextQty) }, { transaction });
@@ -273,6 +279,7 @@ exports.createBorrowing = async (payload, user) => {
 exports.returnBorrowing = async (borrowingId, payload, user) => {
   const qtyReturning = parseInt(payload.quantity_returned, 10);
   const condition = payload.return_condition || "Good";
+  const returnKey = payload.return_key || null;
   if (!qtyReturning || qtyReturning <= 0) {
     throw AppError.badRequest("VALIDATION_ERROR", "Return quantity must be positive.");
   }
@@ -284,6 +291,17 @@ exports.returnBorrowing = async (borrowingId, payload, user) => {
       transaction,
     });
     if (!borrowing) throw AppError.notFound("RECORD_NOT_FOUND", "Borrowing record not found");
+    if (returnKey) {
+      const prior = await InventoryTransaction.findOne({
+        where: { transaction_type: "return", source_id: borrowing.id, reference_doc_key: returnKey },
+        transaction,
+      });
+      if (prior) {
+        const same = prior.notes?.startsWith(`Return (${condition}, ${qtyReturning})`);
+        if (!same) throw AppError.conflict("RETURN_KEY_REUSED", "That return was already saved with different details.");
+        return borrowing;
+      }
+    }
     const remaining = Number(borrowing.quantity) - Number(borrowing.quantity_returned || 0);
     if (qtyReturning > remaining) {
       throw AppError.badRequest("VALIDATION_ERROR", `Only ${remaining} unit(s) remain unreturned.`);
@@ -291,8 +309,8 @@ exports.returnBorrowing = async (borrowingId, payload, user) => {
 
     const totalReturned = Number(borrowing.quantity_returned || 0) + qtyReturning;
     let nextBorrowStatus = totalReturned >= Number(borrowing.quantity) ? "returned" : "partially_returned";
-    if (condition === "Damaged") nextBorrowStatus = "damaged";
-    if (condition === "Lost") nextBorrowStatus = "lost";
+    if (nextBorrowStatus === "returned" && condition === "Damaged") nextBorrowStatus = "damaged";
+    if (nextBorrowStatus === "returned" && condition === "Lost") nextBorrowStatus = "lost";
 
     const item = await InventoryItem.findOne({
       where: { id: borrowing.item_id, is_deleted: 0 },
@@ -300,22 +318,25 @@ exports.returnBorrowing = async (borrowingId, payload, user) => {
       transaction,
     });
 
-    if (item && condition !== "Lost") {
-      const nextQty = Number(item.quantity || 0) + qtyReturning;
+    if (!item) throw AppError.notFound("RECORD_NOT_FOUND", "Inventory item not found");
+    const delta = condition === "Lost" ? 0 : qtyReturning;
+    const nextQty = Number(item.quantity || 0) + delta;
+    if (delta) {
       const nextStatus = condition === "Damaged" ? "Under Repair" : deriveStockStatus(item, nextQty);
       await item.update({ quantity: nextQty, status: nextStatus }, { transaction });
-      await InventoryTransaction.create({
-        item_id: item.id,
-        transaction_type: "return",
-        quantity_delta: qtyReturning,
-        balance_after: nextQty,
-        source_type: "borrowing_return",
-        source_id: borrowing.id,
-        notes: `Returned (${condition}) by ${borrowing.borrower_name}`,
-        recorded_by: user.userId,
-        occurred_at: new Date(),
-      }, { transaction });
     }
+    await InventoryTransaction.create({
+      item_id: item.id,
+      transaction_type: "return",
+      quantity_delta: delta,
+      balance_after: nextQty,
+      source_type: condition === "Lost" ? "borrowing_loss" : "borrowing_return",
+      source_id: borrowing.id,
+      reference_doc_key: returnKey,
+      notes: `Return (${condition}, ${qtyReturning}) from ${borrowing.borrower_name}`,
+      recorded_by: user.userId,
+      occurred_at: new Date(),
+    }, { transaction });
 
     await borrowing.update({
       quantity_returned: totalReturned,
@@ -324,6 +345,14 @@ exports.returnBorrowing = async (borrowingId, payload, user) => {
       returned_at: totalReturned >= Number(borrowing.quantity) ? new Date() : borrowing.returned_at,
       notes: payload.notes ? `${borrowing.notes || ""}\nReturn: ${payload.notes}`.trim() : borrowing.notes,
     }, { transaction });
+    if (borrowing.request_id) {
+      const request = await InventoryRequest.findByPk(borrowing.request_id, { transaction, attributes: ["id", "requested_by"] });
+      if (request) await notifyActivity({
+        userIds: [request.requested_by], type: "inventory_loan_return",
+        message: nextBorrowStatus === "partially_returned" ? "Part of your inventory loan was reconciled." : "Your inventory loan was reconciled.",
+        reference_id: request.id, reference_type: "inventory_request", transitionKey: `return-${totalReturned}`, transaction,
+      });
+    }
 
     return borrowing;
   });

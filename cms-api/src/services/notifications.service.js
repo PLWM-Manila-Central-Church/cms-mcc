@@ -1,7 +1,8 @@
 "use strict";
 
 const { Op } = require("sequelize");
-const { Notification, User, SystemSetting } = require("../models");
+const { createHash } = require("node:crypto");
+const { Notification, User, SystemSetting, Role } = require("../models");
 const AppError = require("../helpers/AppError");
 const logger = require("../helpers/logger");
 const mailer = require("../utils/mailer");
@@ -114,6 +115,46 @@ exports.bulkCreateNotifications = async (
   const notifications = await Notification.bulkCreate(records, { ignoreDuplicates: true });
   await deliverNotificationEmails(userIds, message);
   return notifications;
+};
+
+// A workflow can pass its current transaction to commit the notice with the change.
+exports.notifyActivity = async ({
+  userIds, type, message, reference_id, reference_type, transitionKey, transaction,
+}) => {
+  const ids = [...new Set((userIds || []).map(Number).filter((id) => Number.isSafeInteger(id) && id > 0))];
+  if (!ids.length) return;
+  if (!transitionKey || !type || !message || !reference_type || !reference_id) {
+    throw new TypeError("A workflow notice requires a transition key and activity reference.");
+  }
+  const key = createHash("sha256")
+    .update(JSON.stringify([type, reference_type, String(reference_id), String(transitionKey)]))
+    .digest("hex");
+  const createdAt = new Date();
+  for (let offset = 0; offset < ids.length; offset += 300) {
+    const recipients = await User.findAll({
+      where: { id: { [Op.in]: ids.slice(offset, offset + 300) }, is_active: 1, is_deleted: 0 },
+      attributes: ["id"],
+      transaction,
+    });
+    if (recipients.length) {
+      await Notification.bulkCreate(recipients.map(({ id }) => ({
+        user_id: id, type, message, reference_id, reference_type,
+        transition_key: key, created_at: createdAt,
+      })), { ignoreDuplicates: true, transaction });
+    }
+  }
+};
+
+exports.notifyRoles = async (roleNames, data) => {
+  const roles = await Role.findAll({
+    where: { role_name: { [Op.in]: roleNames } }, attributes: ["id"], transaction: data.transaction,
+  });
+  if (!roles.length) return;
+  const users = await User.findAll({
+    where: { role_id: { [Op.in]: roles.map(({ id }) => id) }, is_active: 1, is_deleted: 0 },
+    attributes: ["id"], transaction: data.transaction,
+  });
+  return exports.notifyActivity({ ...data, userIds: users.map(({ id }) => id) });
 };
 
 exports.notifyAttendanceRecorded = async ({ memberId, activityType, activityId, activityTitle }) => {

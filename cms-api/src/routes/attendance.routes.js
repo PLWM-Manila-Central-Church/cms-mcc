@@ -17,6 +17,40 @@ const {
 const { VisitorRecord } = require("../models");
 const AppError = require("../helpers/AppError");
 const auditLog = require("../helpers/auditLog.helper");
+const history = require("../services/historicalAttendance.service");
+const seminar = require("../services/seminarAttendance.service");
+
+router.get("/seminars/:eventId", auth, async (req, res, next) => {
+  try { res.json({ success: true, data: await seminar.getSeminar(req.params.eventId, req.user) }); }
+  catch (error) { next(error); }
+});
+
+router.post("/seminars/:eventId/days", auth, async (req, res, next) => {
+  try { res.json({ success: true, data: await seminar.setupSeminar(req.params.eventId, req.user) }); }
+  catch (error) { next(error); }
+});
+
+router.post("/seminars/:eventId/participants", auth, async (req, res, next) => {
+  try { res.status(201).json({ success: true, data: await seminar.createParticipant(req.params.eventId, req.body, req.user) }); }
+  catch (error) { next(error); }
+});
+
+router.put("/seminars/:eventId/days/:dayId/participants/:personId", auth, async (req, res, next) => {
+  try { res.json({ success: true, data: await seminar.checkIn(req.params.eventId, req.params.dayId, req.params.personId, req.body.reason, req.user) }); }
+  catch (error) { next(error); }
+});
+
+router.get("/historical/occurrences", auth, async (req, res, next) => {
+  try { res.json({ success: true, data: await history.listOccurrences(req.query.date, req.user) }); }
+  catch (error) { next(error); }
+});
+
+router.post("/historical", auth, async (req, res, next) => {
+  try {
+    const data = await history.recordPast(req.body, req.user);
+    res.status(data.created ? 201 : 200).json({ success: true, data });
+  } catch (error) { next(error); }
+});
 
 router.get("/visitors", auth, authorize("attendance", "read"), async (req, res, next) => {
   try {

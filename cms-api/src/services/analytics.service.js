@@ -310,12 +310,12 @@ exports.getAnalytics = async ({ user, date_from, date_to, period = "year" } = {}
       const { getQrSchemaReadiness } = require("../modules/qr-attendance/featureSettings");
       if ((await getQrSchemaReadiness()).ready) {
         const { EventAttendance } = require("../modules/qr-attendance/models");
-        eventRows = await dailyAggregate(EventAttendance, "checked_in_at", range, { voided_at: null });
+        eventRows = await dailyAggregate(EventAttendance, "checked_in_at", range, { voided_at: null, confirmed_at: { [Op.ne]: null } });
       }
     } catch {
       // Event QR attendance is optional on older/local schemas.
     }
-    const [gatheringRows, visitorRows, followUpRows] = await Promise.all([
+    const [gatheringRows, visitorRows, followUpRows, seminarRows] = await Promise.all([
       safeSelect(`
         SELECT COALESCE(s.gathering_type, 'lords_day') AS gathering_type,
                COUNT(DISTINCT s.id) AS services_count,
@@ -323,6 +323,7 @@ exports.getAnalytics = async ({ user, date_from, date_to, period = "year" } = {}
         FROM services s
         LEFT JOIN attendances a ON a.service_id = s.id AND a.check_in_method != 'pre-reg'
           AND a.checked_in_at BETWEEN :fromDt AND :toDt
+          ${AttendanceModel !== Attendance ? "AND a.voided_at IS NULL" : ""}
         WHERE s.is_deleted = 0 AND s.service_date BETWEEN :fromDate AND :toDate
         GROUP BY COALESCE(s.gathering_type, 'lords_day')
         ORDER BY checkins DESC`,
@@ -339,6 +340,14 @@ exports.getAnalytics = async ({ user, date_from, date_to, period = "year" } = {}
         SELECT COUNT(*) AS total
         FROM attendance_follow_ups
         WHERE status IN ('open', 'assigned')`),
+      safeSelect(`
+        SELECT COUNT(*) AS visits, COUNT(DISTINCT checkin.participant_id) AS participants
+        FROM seminar_guest_checkins checkin
+        JOIN seminar_days day ON day.id = checkin.seminar_day_id
+        JOIN attendance_sessions session ON session.id = day.session_id AND session.status <> 'cancelled'
+        WHERE day.date BETWEEN :fromDate AND :toDate`,
+        { replacements: { fromDate: range.from, toDate: range.to } },
+      ),
     ]);
 
     const serviceByDay = new Map(serviceRows.map((row) => [String(row.period).slice(0, 10), asNumber(row.total)]));
@@ -377,6 +386,8 @@ exports.getAnalytics = async ({ user, date_from, date_to, period = "year" } = {}
         first_time_visitors: firstTimeVisitors,
         returning_visitors: returningVisitors,
         total_visitors: firstTimeVisitors + returningVisitors,
+        seminar_newcomer_checkins: seminarRows[0] ? asNumber(seminarRows[0].visits) : null,
+        seminar_newcomer_participants: seminarRows[0] ? asNumber(seminarRows[0].participants) : null,
         absent_streak_count: asNumber(followUpRows[0]?.total),
         week_over_week_delta_pct: wowDeltaPct,
         by_gathering_type: gatheringRows.map((r) => ({

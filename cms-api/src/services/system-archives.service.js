@@ -5,6 +5,7 @@ const sequelize = require("../config/db");
 const auditLog = require("../helpers/auditLog.helper");
 const AppError = require("../helpers/AppError");
 const cache = require("../helpers/cache.helper");
+const { claimMemberLink } = require("../helpers/resolveAccountMember");
 const { getAttendanceModel, syncServiceAttendanceSummary } = require("../helpers/attendanceSummary.helper");
 const { invalidateServiceFinalization } = require("../modules/qr-attendance/reconciliation.service");
 const {
@@ -306,6 +307,7 @@ exports.restoreSystemRecord = async (type, id, restoredBy) => {
       if (emailOwner && Number(emailOwner.id) !== recordId) {
         throw AppError.conflict("ARCHIVED_LOGIN_EMAIL_IN_USE", "Another active account now uses this email. Resolve the account conflict before restoring this login.");
       }
+      if (record.member_id) await claimMemberLink(record.member_id, transaction, { exceptUserId: recordId });
       await record.update({
         email: restoreEmail,
         archived_email: null,

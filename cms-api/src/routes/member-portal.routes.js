@@ -4,7 +4,7 @@ const router = require("express").Router();
 const ctrl   = require("../controllers/member-portal.controller");
 const engSvc = require("../services/ministryEngagement.service");
 const auth   = require("../middlewares/verifyToken");
-const { profileUpload, requireDurableUploadStorage } = require("../middlewares/upload-s3");
+const { profileUpload, readingProofUpload, requireDurableUploadStorage } = require("../middlewares/upload-s3");
 const validate = require("../middlewares/validate");
 const { updateProfileSchema, getMyFinanceQuerySchema, submitServiceResponseSchema, registerForEventSchema, updateEventReservationSchema, changePasswordSchema, respondToInviteSchema } = require("../validators/member-portal.validator");
 const validateQuery = require("../middlewares/validateQuery");
@@ -34,7 +34,15 @@ router.get   ("/ministry-invites",                           auth, ctrl.getMyMin
 
 router.get   ("/schedule",                                   auth, ctrl.getMySchedule);
 router.get   ("/bible-reading",                              auth, ctrl.getMyBibleReading);
+router.put   ("/bible-reading/:date",                         auth, ctrl.setMyBibleReading);
 router.post  ("/bible-reading/:date",                         auth, ctrl.toggleMyBibleReading);
+router.post  ("/bible-reading/proofs/:year",                   auth, requireDurableUploadStorage, (req, res, next) => {
+  readingProofUpload.single("evidence")(req, res, (error) => {
+    if (error) return res.status(400).json({ message: "Choose one supported image or PDF up to 10 MB." });
+    return next();
+  });
+}, ctrl.submitMyReadingProof);
+router.get   ("/bible-reading/proofs/:id/file",                auth, ctrl.downloadMyReadingProof);
 router.get   ("/memory-verse",                               auth, ctrl.getMyMemoryVerse);
 
 // ── Phase 5: Calm Member Engagement (RSVP, Announcements, Leader Messages, Prayer Requests)

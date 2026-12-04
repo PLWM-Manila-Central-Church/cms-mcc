@@ -179,6 +179,9 @@ export default function LoginPage() {
                   Forgot your password?
                 </Link>
               </div>
+              <div style={{ textAlign: 'center' }}>
+                <Link to="/activate-member" style={S.forgotLink}>Activate member account</Link>
+              </div>
             </form>
 
             <div style={{ textAlign: 'center', marginBottom: 10 }}>

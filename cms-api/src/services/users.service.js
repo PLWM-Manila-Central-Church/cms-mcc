@@ -393,6 +393,9 @@ const updateUserWithLeaderScope = async (id, data, actor, requestedRole) => {
     }
 
     const nextMemberId = data.member_id !== undefined ? data.member_id : user.member_id;
+    if (nextMemberId != null && Number(nextMemberId) !== Number(user.member_id)) {
+      await resolveAccountMember.claimMemberLink(nextMemberId, transaction, { exceptUserId: user.id });
+    }
     const projections = assignmentProjections(memberRole.role_name, desired);
     const nextLeadershipRevision = changed
       ? Number(user.leadership_revision || 0) + 1
@@ -513,14 +516,27 @@ exports.updateUser = async (id, data, actor) => {
     throw AppError.badRequest("VALIDATION", "Use leads_ministry_id for Ministry Leader role, not member_ministry_role_id");
   }
 
-  await user.update({
+  const userPatch = {
     ...(email && { email }),
     ...(role_id && { role_id }),
     ...(member_id !== undefined && { member_id }),
     ...(invited_member_id !== undefined && { invited_member_id }),
     ...(is_active !== undefined && { is_active }),
     ...leaderAssignment,
-  });
+  };
+  if (member_id != null && Number(member_id) !== Number(user.member_id)) {
+    await sequelize.transaction(async (transaction) => {
+      const current = await User.findOne({ where: { id, is_deleted: 0 }, transaction, lock: transaction.LOCK.UPDATE });
+      if (!current) throw AppError.notFound("RECORD_NOT_FOUND", "Requested resource not available");
+      if (Number(current.role_id) !== Number(user.role_id)) {
+        throw AppError.conflict("USER_ROLE_CHANGED", "Account role changed. Reload this account and try again.");
+      }
+      await resolveAccountMember.claimMemberLink(member_id, transaction, { exceptUserId: current.id });
+      await user.update(userPatch, { transaction });
+    });
+  } else {
+    await user.update(userPatch);
+  }
 
   // Update linked member ministry membership
   if (user.member_id && member_ministry_role_id !== undefined) {

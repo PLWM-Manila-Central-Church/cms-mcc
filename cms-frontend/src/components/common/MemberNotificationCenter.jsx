@@ -4,6 +4,7 @@ import axiosInstance from '../../api/axiosInstance';
 import useNotificationPolling from '../../hooks/useNotificationPolling';
 import { timeAgo } from '../../utils/timeAgo';
 import MonoIcon from './MonoIcon';
+import { notificationDestination } from '../../utils/notificationDestination';
 
 const COPY = {
   en: {
@@ -117,9 +118,8 @@ export default function MemberNotificationCenter({ colors, isMobile = false, lan
 
   const openReference = async (notification) => {
     await markOne(notification);
-    if (['event', 'service', 'ministry_invite'].includes(notification.reference_type)) {
-      navigate('/portal?tab=events');
-    }
+    const destination = notificationDestination(notification, null, true);
+    if (destination) navigate(destination);
     setPanelOpen(false);
   };
 
@@ -189,7 +189,7 @@ export default function MemberNotificationCenter({ colors, isMobile = false, lan
               </time>
               <div style={{ display: 'flex', gap: 10 }}>
                 {!isRead(notification) && <button type="button" disabled={loading} onClick={() => markOne(notification)} style={actionStyle(palette.accent)}>{text.markRead}</button>}
-                {notification.reference_type && <button type="button" disabled={loading} onClick={() => openReference(notification)} style={actionStyle(palette.accent)}>{text.open}</button>}
+                {notificationDestination(notification, null, true) && <button type="button" disabled={loading} onClick={() => openReference(notification)} style={actionStyle(palette.accent)}>{text.open}</button>}
                 <button type="button" disabled={loading} onClick={() => dismissOne(notification)} style={actionStyle(palette.muted)}>{text.dismiss}</button>
               </div>
             </article>

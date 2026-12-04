@@ -2,7 +2,7 @@
 
 const mockState = { item: null, managers: [], members: [], roles: [], pendingRequests: [] };
 
-jest.mock("../src/config/db", () => ({}));
+jest.mock("../src/config/db", () => ({ transaction: jest.fn((callback) => callback({ LOCK: { UPDATE: "UPDATE" } })) }));
 jest.mock("../src/helpers/cache.helper", () => ({}));
 jest.mock("../src/helpers/auditLog.helper", () => ({ log: jest.fn() }));
 jest.mock("../src/helpers/logger", () => ({ error: jest.fn(), warn: jest.fn() }));

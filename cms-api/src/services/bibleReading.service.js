@@ -1,6 +1,7 @@
 "use strict";
 
 const { Op } = require("sequelize");
+const sequelize = require("../config/db");
 const {
   BibleReadingProgress,
   GroupMemoryVerse,
@@ -9,6 +10,7 @@ const {
   CellGroup,
 } = require("../models");
 const AppError = require("../helpers/AppError");
+const annual = require("./bibleReadingYear.service");
 const {
   MONTH_PATTERN,
   readingDateOnly,
@@ -23,7 +25,7 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 const plain = (row) => (row && typeof row.get === "function" ? row.get({ plain: true }) : row);
 
-const manilaToday = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
+const { manilaToday } = annual;
 
 // Keep the query bounds valid for TiDB/MySQL DATE columns. An upper bound like
 // YYYY-MM-31 is invalid for most months and can silently omit saved readings.
@@ -44,54 +46,63 @@ exports.getMyMonth = async (memberId, month) => {
     throw AppError.badRequest("VALIDATION_ERROR", "month must be formatted YYYY-MM");
   }
 
+  const plan = await annual.getPlan(month.slice(0, 4));
   const member = plain(await Member.findByPk(memberId, { attributes: ["id", "group_id"] }));
   const progress = await BibleReadingProgress.findAll({
     where: { member_id: memberId, reading_date: { [Op.between]: monthRange(month) } },
     attributes: ["reading_date"],
   });
-  const completed = progress.map((row) => readingDateOnly(plain(row).reading_date));
-  const target = getMonthTarget(month);
+  const completed = progress.map((row) => readingDateOnly(plain(row).reading_date)).filter((date) => getTodayReading(date, plan));
+  const target = getMonthTarget(month, plan);
   const verses = (await GroupMemoryVerse.findAll()).map(plain);
   const memory = resolveMemoryVerse({ today: manilaToday(), groupId: member?.group_id, verses });
 
   return {
     month,
     today: manilaToday(),
-    days: getMonthDays(month),
+    days: getMonthDays(month, plan),
     target,
     completed,
     count: completed.length,
     percent: target > 0 ? Math.round((completed.length / target) * 100) : 0,
     group: await groupNameFor(member?.group_id),
     memoryVerse: memory,
+    year: Number(month.slice(0, 4)),
+    plan_published: Boolean(plan),
+    ...(await annual.getYearProgress(memberId, plan)),
   };
 };
 
-exports.toggleDay = async (memberId, date) => {
+const saveReading = async (memberId, date, completed) => {
   if (!DATE.test(String(date || ""))) {
     throw AppError.badRequest("VALIDATION_ERROR", "date must be formatted YYYY-MM-DD");
   }
-  if (!getTodayReading(date)) {
+  const plan = await annual.getPlan(date.slice(0, 4));
+  if (!getTodayReading(date, plan)) {
     throw AppError.badRequest("READING_NOT_PUBLISHED", "That reading is not part of the published plan.");
   }
   if (date > manilaToday()) {
     throw AppError.badRequest("READING_IN_FUTURE", "You can only mark a reading for today or an earlier day.");
   }
 
-  const existing = await BibleReadingProgress.findOne({
-    where: { member_id: memberId, reading_date: date },
+  return sequelize.transaction(async (transaction) => {
+    await annual.lockMember(memberId, transaction);
+    const existing = await BibleReadingProgress.findOne({ where: { member_id: memberId, reading_date: date }, transaction });
+    const desired = completed ?? !existing;
+    if (existing && !desired) {
+      await annual.assertReadingCanBeCleared(memberId, Number(date.slice(0, 4)), transaction);
+      await existing.destroy({ transaction });
+    } else if (!existing && desired) {
+      await BibleReadingProgress.create({ member_id: memberId, reading_date: date, completed_at: new Date() }, { transaction });
+    }
+    return { date, completed: desired, ...(await annual.getYearProgress(memberId, plan, transaction)) };
   });
-  if (existing) {
-    await existing.destroy();
-    return { date, completed: false };
-  }
+};
 
-  await BibleReadingProgress.create({
-    member_id: memberId,
-    reading_date: date,
-    completed_at: new Date(),
-  });
-  return { date, completed: true };
+exports.toggleDay = (memberId, date) => saveReading(memberId, date);
+exports.setDay = (memberId, date, completed) => {
+  if (typeof completed !== "boolean") throw AppError.badRequest("INVALID_READING_STATE", "Choose completed or incomplete.");
+  return saveReading(memberId, date, completed);
 };
 
 exports.getMemoryVerse = async (memberId) => {
@@ -105,6 +116,7 @@ exports.getSummary = async (month, options = {}) => {
   if (!MONTH_PATTERN.test(String(month || ""))) {
     throw AppError.badRequest("VALIDATION_ERROR", "month must be formatted YYYY-MM");
   }
+  const plan = await annual.getPlan(month.slice(0, 4));
   const memberWhere = { is_deleted: 0, status: "Active" };
   if (options.group_id) memberWhere.group_id = Number(options.group_id);
   if (options.cell_group_id) memberWhere.cell_group_id = Number(options.cell_group_id);
@@ -133,6 +145,7 @@ exports.getSummary = async (month, options = {}) => {
     })),
     progress,
     month,
+    plan,
   });
   const totalMembers = rows.length;
   const finished = rows.filter((row) => row.finished).length;
@@ -163,7 +176,8 @@ exports.getSummary = async (month, options = {}) => {
 
   return {
     month,
-    target: getMonthTarget(month),
+    target: getMonthTarget(month, plan),
+    plan_published: Boolean(plan),
     members: pagedRows,
     total: totalMembers,
     filtered_total: filteredTotal,

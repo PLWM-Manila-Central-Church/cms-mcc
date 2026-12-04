@@ -2,6 +2,8 @@
 
 const { Op } = require("sequelize");
 const sequelize = require("../config/db");
+const dateOnlyInTimezone = require("../helpers/dateOnlyInTimezone");
+const { publishedEventWhere, isEventPublished, canSeeEvent, eventTiming } = require("../helpers/eventVisibility.helper");
 const AppError    = require("../helpers/AppError");
 const { getMemberScopeWhere } = require("../helpers/scopedLeader.helper");
 const {
@@ -15,8 +17,11 @@ const logger       = require("../helpers/logger");
 const notifService = require("./notifications.service");
 const {
   Event,
+  EventAssignment,
   EventCategory,
+  EventCommittee,
   EventRegistration,
+  EventStaffAssignment,
   Member,
   User,
   CellGroup,
@@ -67,7 +72,7 @@ const registrationIncludes = [
 ];
 
 const remapEvent = (e) => {
-  const plain = typeof e.toJSON === "function" ? e.toJSON() : e;
+  const { request_key: _requestKey, ...plain } = typeof e.toJSON === "function" ? e.toJSON() : e;
   plain.EventCategory      = plain.category || null;
   plain.EventRegistrations = plain.EventRegistrations || [];
   return plain;
@@ -144,27 +149,44 @@ exports.getAllEvents = async ({
 
   let effectiveFrom = start_from || null;
   let effectiveTo = start_to || null;
-  const today = new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" });
+  const now = new Date();
+  const today = dateOnlyInTimezone(now);
+  const time = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Manila", hourCycle: "h23", timeStyle: "medium" }).format(now);
+  baseWhere[Op.and] = user.roleName === "System Admin"
+    ? [] : [{ [Op.or]: [publishedEventWhere, { created_by: user.userId || 0 }] }];
   if (timeframe === "upcoming" && !effectiveFrom) effectiveFrom = today;
-  if (timeframe === "past" && !effectiveTo) effectiveTo = today;
+  if (timeframe === "happening_now") {
+    effectiveFrom = today;
+    effectiveTo = today;
+    baseWhere[Op.and].push({
+      ...publishedEventWhere,
+      status: { [Op.in]: REGISTRATION_OPEN_STATUSES },
+      [Op.and]: [
+        { [Op.or]: [{ start_date: { [Op.lt]: today } }, { start_time: null }, { start_time: { [Op.lte]: time } }] },
+        { [Op.or]: [{ end_date: { [Op.gt]: today } }, { end_time: null }, { end_time: { [Op.gte]: time } }] },
+      ],
+    });
+  }
+  if (timeframe === "past") {
+    baseWhere[Op.and].push(sequelize.where(sequelize.fn("COALESCE", sequelize.col("end_date"), sequelize.col("start_date")), Op.lt, today));
+  }
   if (timeframe === "this_month") {
     const ym = today.slice(0, 7);
     if (!effectiveFrom) effectiveFrom = `${ym}-01`;
-    if (!effectiveTo) effectiveTo = `${ym}-31`;
+    const [year, month] = ym.split("-").map(Number);
+    if (!effectiveTo) effectiveTo = new Date(Date.UTC(year, month, 0)).toISOString().slice(0, 10);
   }
   if (timeframe === "this_year") {
     const yr = today.slice(0, 4);
     if (!effectiveFrom) effectiveFrom = `${yr}-01-01`;
     if (!effectiveTo) effectiveTo = `${yr}-12-31`;
   }
-  if (effectiveFrom || effectiveTo) {
-    baseWhere.start_date = {};
-    if (effectiveFrom) baseWhere.start_date[Op.gte] = effectiveFrom;
-    if (effectiveTo)   baseWhere.start_date[Op.lte] = effectiveTo;
-  }
+  if (effectiveFrom) baseWhere[Op.and].push(sequelize.where(sequelize.fn("COALESCE", sequelize.col("end_date"), sequelize.col("start_date")), Op.gte, effectiveFrom));
+  if (effectiveTo) baseWhere.start_date = { [Op.lte]: effectiveTo };
 
   const where = { ...baseWhere };
-  if (status) where.status = status;
+  if (status === "Draft") where.lifecycle_status = "draft";
+  else if (status) Object.assign(where, publishedEventWhere, { status });
 
   let order = [["start_date", "ASC"]];
   if (sort === "date_desc") order = [["start_date", "DESC"], ["id", "DESC"]];
@@ -188,15 +210,15 @@ exports.getAllEvents = async ({
     }),
     Event.findAll({
       where: baseWhere,
-      attributes: ["status", [sequelize.fn("COUNT", sequelize.col("id")), "cnt"]],
-      group: ["status"],
+      attributes: ["status", "lifecycle_status", [sequelize.fn("COUNT", sequelize.col("id")), "cnt"]],
+      group: ["status", "lifecycle_status"],
       raw: true,
     }).catch(() => []),
   ]);
 
-  const status_counts = { All: 0, Upcoming: 0, Ongoing: 0, Completed: 0, Cancelled: 0 };
+  const status_counts = { All: 0, Draft: 0, Upcoming: 0, Ongoing: 0, Completed: 0, Cancelled: 0 };
   for (const r of statusRows) {
-    const key = normalizeStatus(r.status);
+    const key = r.lifecycle_status === "draft" ? "Draft" : normalizeStatus(r.status);
     const cnt = Number(r.cnt || 0);
     status_counts.All += cnt;
     if (key in status_counts) status_counts[key] += cnt;
@@ -206,6 +228,7 @@ exports.getAllEvents = async ({
   return {
     events:      rows.map((event) => ({
       ...remapEvent(event),
+      timing: isEventPublished(event) ? eventTiming(event, now) : null,
       registration_count: counts[Number(event.id)]?.registration_count || 0,
       seat_reserved_count: counts[Number(event.id)]?.seat_reserved_count || 0,
       parking_reserved_count: counts[Number(event.id)]?.parking_reserved_count || 0,
@@ -227,8 +250,9 @@ exports.getEventById = async (id, user = {}) => {
       registrationsInclude,
     ],
   });
-  if (!event) throw AppError.notFound("RECORD_NOT_FOUND", "Event not found");
+  if (!event || !canSeeEvent(event, user)) throw AppError.notFound("RECORD_NOT_FOUND", "Event not found");
   const plain = remapEvent(event);
+  plain.timing = isEventPublished(event) ? eventTiming(event) : null;
   const memberScopeWhere = await getMemberScopeWhere(user);
   if (memberScopeWhere) {
     plain.EventRegistrations = (plain.EventRegistrations || [])
@@ -245,34 +269,50 @@ exports.getEventById = async (id, user = {}) => {
 exports.createEvent = async (data, createdBy) => {
   const {
     category_id, title, description, start_date, end_date,
-    start_time, location, capacity, total_parking_slots, registration_deadline, status,
+    start_time, end_time, location, capacity, total_parking_slots, registration_deadline, status, lifecycle_status, request_key,
   } = data;
 
   if (end_date && end_date < start_date)
     throw AppError.badRequest("VALIDATION", "End date cannot be before start date");
+  if ((!end_date || end_date === start_date) && start_time && end_time && end_time <= start_time)
+    throw AppError.badRequest("VALIDATION", "End time must be after start time for a single-day event.");
+
+  const existing = request_key && await Event.findOne({ where: { created_by: createdBy, request_key } });
+  if (existing) return exports.getEventById(existing.id, { userId: createdBy });
 
   if (category_id) {
     const category = await EventCategory.findByPk(category_id);
     if (!category) throw AppError.notFound("RECORD_NOT_FOUND", "Event category not found");
   }
 
-  const event = await Event.create({
+  let event;
+  try {
+    event = await Event.create({
     category_id:           category_id           || null,
     title,
     description:           description           || null,
     start_date,
     end_date:              end_date              || null,
     start_time:            start_time            || null,
+    end_time:              end_time              || null,
     location:              location              || null,
     capacity:              capacity              || null,
     total_parking_slots:   total_parking_slots   ?? null,
     registration_deadline: registration_deadline || null,
     status:                status                || EVENT_STATUS.UPCOMING,
+    lifecycle_status:      lifecycle_status      || "published",
+    request_key:           request_key           || null,
     is_deleted: 0,
     created_by: createdBy,
-  });
+    });
+  } catch (err) {
+    if (!request_key || err.name !== "SequelizeUniqueConstraintError") throw err;
+    event = await Event.findOne({ where: { created_by: createdBy, request_key } });
+    if (!event) throw err;
+    return exports.getEventById(event.id, { userId: createdBy });
+  }
 
-  const created = await exports.getEventById(event.id);
+  const created = await exports.getEventById(event.id, { userId: createdBy });
   auditLog.log({
       userId: createdBy, action: "CREATE_EVENT",
       targetTable: "events", targetId: created.id,
@@ -283,10 +323,10 @@ exports.createEvent = async (data, createdBy) => {
 };
 
 // ── Update Event ─────────────────────────────────────────────
-exports.updateEvent = async (id, data, updatedBy) => {
+exports.updateEvent = async (id, data, updatedBy, user = {}) => {
   const {
     category_id, title, description, start_date, end_date,
-    start_time, location, capacity, total_parking_slots, registration_deadline, status,
+    start_time, end_time, location, capacity, total_parking_slots, registration_deadline, status,
   } = data;
 
   await sequelize.transaction(async (transaction) => {
@@ -295,9 +335,10 @@ exports.updateEvent = async (id, data, updatedBy) => {
       transaction,
       lock: transaction.LOCK.UPDATE,
     });
-    if (!event) throw AppError.notFound("RECORD_NOT_FOUND", "Event not found");
+    if (!event || !canSeeEvent(event, { ...user, userId: updatedBy })) throw AppError.notFound("RECORD_NOT_FOUND", "Event not found");
 
     const currentStatus = normalizeStatus(event.status);
+    if (status && status !== currentStatus) throw AppError.badRequest("VALIDATION", "Use the event status action to change status.");
     if (currentStatus === EVENT_STATUS.COMPLETED || currentStatus === EVENT_STATUS.CANCELLED)
       throw AppError.badRequest("VALIDATION", "Cannot update a completed or cancelled event");
 
@@ -305,6 +346,15 @@ exports.updateEvent = async (id, data, updatedBy) => {
     const resolvedEnd   = end_date !== undefined ? end_date : event.end_date;
     if (resolvedEnd && resolvedEnd < resolvedStart)
       throw AppError.badRequest("VALIDATION", "End date cannot be before start date");
+    const resolvedStartTime = start_time === undefined ? event.start_time : start_time;
+    const resolvedEndTime = end_time === undefined ? event.end_time : end_time;
+    if ((!resolvedEnd || resolvedStart === resolvedEnd) && resolvedStartTime && resolvedEndTime
+      && resolvedEndTime.padEnd(8, ":00") <= resolvedStartTime.padEnd(8, ":00")) {
+      throw AppError.badRequest("VALIDATION", "End time must be after start time for a single-day event.");
+    }
+    const scheduleChanged = isEventPublished(event) && Object.entries({ start_date, end_date, start_time, end_time, location })
+      .some(([key, value]) => value !== undefined && String(value || "").slice(0, key.endsWith("_time") ? 5 : undefined)
+        !== String(event[key] || "").slice(0, key.endsWith("_time") ? 5 : undefined));
 
     if (category_id) {
       const category = await EventCategory.findByPk(category_id, { transaction });
@@ -322,16 +372,17 @@ exports.updateEvent = async (id, data, updatedBy) => {
       ...(start_date                          && { start_date }),
       ...(end_date              !== undefined && { end_date }),
       ...(start_time            !== undefined && { start_time }),
+      ...(end_time              !== undefined && { end_time }),
       ...(location              !== undefined && { location }),
       ...(capacity              !== undefined && { capacity }),
       ...(total_parking_slots   !== undefined && { total_parking_slots: total_parking_slots ?? null }),
       ...(registration_deadline !== undefined && { registration_deadline }),
-      ...(status                              && { status }),
     }, { transaction });
+    if (scheduleChanged) await notifyEventParticipants(event, "event_rescheduled", `The schedule or location of “${event.title}” changed.`, transaction);
   });
 
   auditLog.log({ userId: updatedBy, action: "UPDATE_EVENT", targetTable: "events", targetId: id });
-  return await exports.getEventById(id);
+  return await exports.getEventById(id, { ...user, userId: updatedBy });
 };
 
 exports.setEventImage = async (id, uploadedFile, updatedBy) => {
@@ -379,72 +430,91 @@ exports.removeEventImage = async (id, updatedBy) => {
   return exports.getEventById(event.id);
 };
 
-exports.getEventImageKey = async (id, { memberVisibleOnly = false } = {}) => {
+exports.getEventImageKey = async (id, { memberVisibleOnly = false, user } = {}) => {
   const event = await Event.findOne({
     where: {
       id,
       is_deleted: 0,
-      ...(memberVisibleOnly && { status: { [Op.in]: ["Upcoming", "Ongoing"] } }),
+      ...(memberVisibleOnly && { ...publishedEventWhere, status: { [Op.in]: ["Upcoming", "Ongoing", "Completed"] } }),
     },
-    attributes: ["id", "image_key"],
+    attributes: ["id", "image_key", "lifecycle_status", "created_by"],
   });
-  if (!event) throw AppError.notFound("RECORD_NOT_FOUND", "Event not found");
+  if (!event || (user && !canSeeEvent(event, user))) throw AppError.notFound("RECORD_NOT_FOUND", "Event not found");
   if (!event.image_key) throw AppError.notFound("IMAGE_NOT_FOUND", "This event does not have an image");
   return event.image_key;
 };
 
-// ── Update Event Status ──────────────────────────────────────
-exports.updateEventStatus = async (id, newStatus, updatedBy) => {
-  const event = await Event.findOne({ where: { id } });
-  if (!event) throw AppError.notFound("RECORD_NOT_FOUND", "Event not found");
+const assignedStaffUserIds = async (event, transaction) => {
+  const staff = await EventStaffAssignment.findAll({ where: { event_id: event.id, status: "assigned" }, attributes: ["user_id"], transaction });
+  return [event.coordinator_user_id, ...staff.map(({ user_id }) => user_id)];
+};
 
-  const currentStatus = normalizeStatus(event.status);
-  const validTransitions = {
-    Upcoming:  [EVENT_STATUS.ONGOING, EVENT_STATUS.COMPLETED, EVENT_STATUS.CANCELLED],
-    Ongoing:   [EVENT_STATUS.COMPLETED, EVENT_STATUS.CANCELLED],
-    Completed: [],
-    Cancelled: [],
-  };
-
-  if (!validTransitions[currentStatus]?.includes(newStatus)) {
-    if (currentStatus !== event.status) {
-      logger.warn(`Legacy status "${event.status}" normalized to "${currentStatus}" for event ${id}`);
-    }
-    throw {
-      status: 400,
-      message: `Cannot transition from "${event.status}" to "${newStatus}"`,
-    };
-  }
-
-  await event.update({ status: newStatus });
-
-  if ([EVENT_STATUS.UPCOMING, EVENT_STATUS.ONGOING].includes(newStatus)) {
-    try {
-      // Notify ALL active portal users (not just already-registered ones).
-      // Uses bulkCreate for a single DB insert instead of N round-trips.
-      const portalUsers = await User.findAll({
-        where:      { is_active: true, member_id: { [Op.ne]: null } },
-        attributes: ["id"],
-      });
-      const userIds = portalUsers.map((u) => u.id);
-      if (userIds.length > 0) {
-        await notifService.bulkCreateNotifications(userIds, {
-          type:           "event_published",
-          message:        `Event "${event.title}" is now open for registration.`,
-          reference_id:   id,
-          reference_type: "event",
-        });
-      }
-    } catch (err) {
-      logger.error(err, "Publish notifications failed:")
-    }
-  }
-
-  auditLog.log({
-    userId: updatedBy, action: "UPDATE_EVENT_STATUS",
-    targetTable: "events", targetId: id, newValues: { status: newStatus },
+const notifyEventParticipants = async (event, type, message, transaction) => {
+  const [registrations, duties, committees, staffUserIds] = await Promise.all([
+    EventRegistration.findAll({ where: { event_id: event.id, is_deleted: 0 }, attributes: ["member_id"], transaction }),
+    EventAssignment.findAll({ where: { event_id: event.id, is_deleted: 0, status: { [Op.ne]: "cancelled" } }, attributes: ["member_id"], transaction }),
+    EventCommittee.findAll({ where: { event_id: event.id, is_deleted: 0 }, attributes: ["chair_member_id"], transaction }),
+    assignedStaffUserIds(event, transaction),
+  ]);
+  const memberIds = [...new Set([
+    ...registrations.map(({ member_id }) => member_id),
+    ...duties.map(({ member_id }) => member_id),
+    ...committees.map(({ chair_member_id }) => chair_member_id),
+  ].filter(Boolean))];
+  const users = memberIds.length ? await User.findAll({
+    where: { member_id: { [Op.in]: memberIds }, is_active: 1, is_deleted: 0 }, attributes: ["id"], transaction,
+  }) : [];
+  await notifService.notifyActivity({
+    userIds: [...users.map(({ id }) => id), ...staffUserIds], type, message,
+    reference_id: event.id, reference_type: "event", transitionKey: event.updatedAt?.toISOString() || event.status, transaction,
   });
-  return await exports.getEventById(id);
+};
+
+exports.publishEvent = async (id, user) => {
+  await sequelize.transaction(async (transaction) => {
+    const event = await Event.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
+    if (!event || !canSeeEvent(event, user)) throw AppError.notFound("RECORD_NOT_FOUND", "Event not found");
+    if (isEventPublished(event)) return;
+    if (!["draft", "pending_approval", "approved"].includes(event.lifecycle_status) || !REGISTRATION_OPEN_STATUSES.includes(event.status))
+      throw AppError.conflict("INVALID_STATE", "This event cannot be published.");
+    await event.update({ lifecycle_status: "published" }, { transaction });
+    const [users, staffUserIds] = await Promise.all([
+      User.findAll({ where: { member_id: { [Op.ne]: null }, is_active: 1, is_deleted: 0 }, attributes: ["id"], transaction }),
+      assignedStaffUserIds(event, transaction),
+    ]);
+    await notifService.notifyActivity({
+      userIds: [...users.map(({ id }) => id), ...staffUserIds], type: "event_published", message: `Event “${event.title}” is now published.`,
+      reference_id: event.id, reference_type: "event", transitionKey: "published", transaction,
+    });
+  });
+  auditLog.log({ userId: user.userId, action: "PUBLISH_EVENT", targetTable: "events", targetId: id });
+  cache.keys("dashboard:*").forEach((key) => cache.del(key));
+  return exports.getEventById(id, user);
+};
+
+exports.updateEventStatus = async (id, newStatus, updatedBy, user = {}) => {
+  await sequelize.transaction(async (transaction) => {
+    const event = await Event.findByPk(id, { transaction, lock: transaction.LOCK.UPDATE });
+    if (!event || !canSeeEvent(event, { ...user, userId: updatedBy })) throw AppError.notFound("RECORD_NOT_FOUND", "Event not found");
+    if (!isEventPublished(event)) throw AppError.conflict("EVENT_DRAFT", "Publish the event before changing its status.");
+    const status = normalizeStatus(event.status);
+    if (status === newStatus) return;
+    const transitions = {
+      Upcoming: [EVENT_STATUS.ONGOING, EVENT_STATUS.COMPLETED, EVENT_STATUS.CANCELLED],
+      Ongoing: [EVENT_STATUS.COMPLETED, EVENT_STATUS.CANCELLED],
+    };
+    if (!transitions[status]?.includes(newStatus))
+      throw AppError.badRequest("INVALID_STATE", `Cannot transition from “${event.status}” to “${newStatus}”.`);
+    await event.update({
+      status: newStatus,
+      lifecycle_status: newStatus.toLowerCase(),
+    }, { transaction });
+    if (newStatus === EVENT_STATUS.CANCELLED)
+      await notifyEventParticipants(event, "event_cancelled", `Event “${event.title}” has been cancelled.`, transaction);
+  });
+  auditLog.log({ userId: updatedBy, action: "UPDATE_EVENT_STATUS", targetTable: "events", targetId: id, newValues: { status: newStatus } });
+  cache.keys("dashboard:*").forEach((key) => cache.del(key));
+  return exports.getEventById(id, { ...user, userId: updatedBy });
 };
 
 // ── Archive Event ────────────────────────────────────────────
@@ -671,7 +741,7 @@ exports.unregisterMember = async (eventId, memberId, unregisteredBy) => {
 exports.bulkRegisterMembers = async (eventId, memberIds, registeredBy) => {
   const event = await Event.findOne({ where: { id: eventId } });
   if (!event) throw AppError.notFound("RECORD_NOT_FOUND", "Event not found");
-  if (!REGISTRATION_OPEN_STATUSES.includes(event.status))
+  if (!isEventPublished(event) || !REGISTRATION_OPEN_STATUSES.includes(event.status) || (event.start_date && eventTiming(event) === "past"))
     throw AppError.badRequest("VALIDATION", "Event is not open for registration");
   if (event.registration_deadline && new Date() > event.registration_deadline)
     throw AppError.badRequest("VALIDATION", "Registration deadline has passed");
@@ -687,6 +757,10 @@ exports.bulkRegisterMembers = async (eventId, memberIds, registeredBy) => {
       transaction: t,
     });
     if (!lockedEvent) throw AppError.notFound("RECORD_NOT_FOUND", "Event not found");
+    if (!isEventPublished(lockedEvent) || !REGISTRATION_OPEN_STATUSES.includes(lockedEvent.status)
+      || (lockedEvent.start_date && eventTiming(lockedEvent) === "past")) {
+      throw AppError.badRequest("VALIDATION", "Event is not open for registration");
+    }
 
     for (const memberId of memberIds) {
       try {

@@ -30,6 +30,9 @@ export default function MemberFormPage() {
   const [loading, setLoading]       = useState(false);
   const [saving, setSaving]         = useState(false);
   const [error, setError]           = useState('');
+  const [originalStatus, setOriginalStatus] = useState('Active');
+  const [statusReason, setStatusReason] = useState('');
+  const isStatusChange = isEdit && !isScopedLeader && form.status !== originalStatus;
 
   useEffect(() => {
     if (isScopedLeader) return;
@@ -61,6 +64,8 @@ export default function MemberFormPage() {
       try {
         const res = await axiosInstance.get(`/members/${id}`);
         const m   = res.data.data;
+        setOriginalStatus(m.status || 'Active');
+        setStatusReason('');
         setForm({
           first_name:         m.first_name         || '',
           last_name:          m.last_name          || '',
@@ -110,6 +115,8 @@ export default function MemberFormPage() {
       ];
       payload = Object.fromEntries(Object.entries(payload).filter(([key]) => allowed.includes(key)));
     }
+    if (isStatusChange) payload.status_reason = statusReason.trim();
+    else if (isEdit) delete payload.status;
 
     try {
       if (isEdit) {
@@ -120,7 +127,7 @@ export default function MemberFormPage() {
         navigate(`/members/${res.data.data.id}`);
       }
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to save member.');
+      setError(err.response?.data?.error?.message || err.response?.data?.message || 'Failed to save member.');
     } finally {
       setSaving(false);
     }
@@ -189,6 +196,11 @@ export default function MemberFormPage() {
                 <option value="Inactive">Inactive</option>
               </select>
             </div>
+
+            {isStatusChange && (
+              <Field label="Reason for status change" name="status_reason" value={statusReason}
+                onChange={(event) => setStatusReason(event.target.value)} required minLength={3} maxLength={500} />
+            )}
 
             <div style={styles.fieldWrap}>
               <label style={styles.label} htmlFor="memberformpage-cell_group_id">Cell Group</label>

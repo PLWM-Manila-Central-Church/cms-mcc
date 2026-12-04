@@ -1,8 +1,12 @@
 import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { displayMemberName } from '../../utils/displayIdentity';
 
+// Keep the fallback referentially stable. A new [] on every render made the
+// selected-value sync effect clear a remote search query as soon as it was typed.
+const EMPTY_MEMBERS = [];
+
 export default function SearchableMemberPicker({
-  members = [],
+  members = EMPTY_MEMBERS,
   searchMembers,
   excludeIds = [],
   value = '',

@@ -1,12 +1,23 @@
+import { PublicCopy, useWebsiteContent } from './websiteContent';
 import { useState, useEffect, useRef } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import PublicLayout, { PlaylistEmbed, VideoEmbed } from './PublicLayout';
 import PublicIcon from './PublicIcon';
 import MonoIcon from '../../components/common/MonoIcon';
 
 const C = { navy:'#0B2447', navyMid:'#14305E', blue:'#1565C0', gold:'#C9A84C', white:'#fff', off:'#F4F7FB', border:'#E2E8F0', text:'#0F1B33', sub:'#475569', muted:'#64748B', light:'#94A3B8' };
 
-const PageHero = ({ breadcrumbs, title, sub }) => (
+const heroPages = {
+  '/sermon': 'sermons', '/sermon/sunday': 'sunday-sermon', '/sermon/christian-life': 'christian-life',
+  '/world-mission': 'world-mission', '/world-mission/status': 'branch-directory',
+  '/introduction': 'introduction', '/introduction/ci': 'church-identity',
+};
+const PageHero = ({ breadcrumbs, title, sub }) => {
+  const { pathname } = useLocation();
+  const page = heroPages[pathname];
+  const heading = useWebsiteContent(page + '.title', title);
+  const subtitle = useWebsiteContent(page + '.subtitle', sub);
+  return (
   <div className="page-hero">
     <div className="breadcrumb">
       {breadcrumbs.map((b, i) => (
@@ -16,10 +27,11 @@ const PageHero = ({ breadcrumbs, title, sub }) => (
         </span>
       ))}
     </div>
-    <h1>{title}</h1>
-    {sub && <p>{sub}</p>}
+    <h1>{heading}</h1>
+    {subtitle && <p>{subtitle}</p>}
   </div>
 );
+};
 
 // ── SERMON INDEX ──────────────────────────────────────────────
 export function SermonPage() {
@@ -55,6 +67,7 @@ export function SermonPage() {
 
 // ── SUNDAY SERMON ─────────────────────────────────────────────
 export function SundaySermonPage() {
+  const playlist = useWebsiteContent('sunday-sermon.playlist', 'PLT0Pgr_m_NoI2Y9-ACC5Je43gHaGHEyKK');
   return (
     <PublicLayout>
       <PageHero breadcrumbs={[{label:'Home',path:'/'},{label:'Sermon',path:'/sermon'},{label:'Sunday Sermon'}]} title="Sunday Sermon" sub="Messages preached every Sunday at Manila Central Church" />
@@ -71,7 +84,7 @@ export function SundaySermonPage() {
               ))}
             </div>
           </div>
-          <PlaylistEmbed playlistId="PLT0Pgr_m_NoI2Y9-ACC5Je43gHaGHEyKK" title="Sunday Sermons — Manila Central Church" start={227} />
+          <PlaylistEmbed playlistId={playlist} title="Sunday Sermons — Manila Central Church" start={227} />
           <div style={{ marginTop:24, textAlign:'center' }}>
             <a href="https://www.youtube.com/@PLWMManilaCentralChurch" target="_blank" rel="noopener noreferrer">
               <button style={{ background:'#FF0000', color:'#fff', border:'none', padding:'11px 24px', borderRadius:8, fontSize:14, fontWeight:600, cursor:'pointer', fontFamily:'inherit', display:'inline-flex', alignItems:'center', gap:8 }}>
@@ -91,16 +104,17 @@ export function ChristianLifePage() {
     { id: 'Y08A1zp1QH8', title: 'Christian Life Seminar — Sermon 1' },
     { id: 'tkGdumFkYPk', title: 'Christian Life Seminar — Sermon 2' },
   ];
+  const videos = useWebsiteContent('christian-life.videos', SERMONS);
   return (
     <PublicLayout>
       <PageHero breadcrumbs={[{label:'Home',path:'/'},{label:'Sermon',path:'/sermon'},{label:'Christian Life Seminar'}]} title="Christian Life Seminar" sub="Teachings on living a godly, Spirit-filled Christian life" />
       <section style={{ background: C.white, padding: '72px 24px' }}>
         <div style={{ maxWidth: 1100, margin: '0 auto' }}>
           <div style={{ maxWidth:600, marginBottom:32 }}>
-            <p style={{ fontSize:15, color:C.sub, lineHeight:1.75 }}>The Christian Life Seminar is a teaching series that helps believers understand what it means to live as a child of God — walking in the Spirit, growing in faith, and bearing fruit for His Kingdom.</p>
+            <p style={{ fontSize:15, color:C.sub, lineHeight:1.75 }}><PublicCopy field="christian-life.copy-1">The Christian Life Seminar is a teaching series that helps believers understand what it means to live as a child of God — walking in the Spirit, growing in faith, and bearing fruit for His Kingdom.</PublicCopy></p>
           </div>
           <div style={{ display:'flex', flexDirection:'column', gap:28 }}>
-            {SERMONS.map((s, i) => (
+            {videos.map((s, i) => (
               <div key={s.id}>
                 <div style={{ fontSize:11, fontWeight:700, letterSpacing:'1.5px', textTransform:'uppercase', color:C.blue, marginBottom:10 }}>Sermon {i + 1}</div>
                 <VideoEmbed videoId={s.id} title={s.title} />
@@ -122,6 +136,14 @@ export function ChristianLifePage() {
 
 // ── WORLD MISSION ─────────────────────────────────────────────
 export function WorldMissionPage() {
+  const churches = useWebsiteContent('branch-directory.churches', CHURCHES);
+  const branches = useWebsiteContent('branch-directory.mission-branches', MISSION_BRANCHES);
+  const regions = useWebsiteContent('world-mission.regional-directory', [
+    { title: 'Manila Region', body: 'Metro Manila, Calabarzon, Cavite, Batangas' },
+    { title: 'Visayas', body: 'Cebu, Iloilo, Leyte, Samar, Bohol' },
+    { title: 'Mindanao', body: 'CDO, Davao, Cotabato, Sultan Kudarat' },
+    { title: 'Palawan & Islands', body: 'Palawan, Masbate, Catanduanes, Basilan' },
+  ]);
   return (
     <PublicLayout>
       <PageHero breadcrumbs={[{label:'Home',path:'/'},{label:'World Mission'}]} title="World Mission" sub="Spreading the Gospel across every island of the Philippines and beyond" />
@@ -131,14 +153,14 @@ export function WorldMissionPage() {
             <div>
               <div style={{ background:C.navy, borderRadius:12, padding:'20px 22px', marginBottom:24, position:'relative', overflow:'hidden' }}>
                 <div style={{ position:'absolute', right:12, top:-10, fontFamily:"'Lora',serif", fontSize:80, color:'rgba(255,255,255,0.05)', lineHeight:1 }}>"</div>
-                <p style={{ fontFamily:"'Lora',serif", fontSize:'1.05rem', color:'#fff', lineHeight:1.6, marginBottom:8 }}>"I shall not die, but live, And declare the works of the LORD."</p>
+                <p style={{ fontFamily:"'Lora',serif", fontSize:'1.05rem', color:'#fff', lineHeight:1.6, marginBottom:8 }}><PublicCopy field="world-mission.copy-1">"I shall not die, but live, And declare the works of the LORD."</PublicCopy></p>
                 <span style={{ fontSize:12, color:C.gold, fontWeight:700 }}>— Psalm 118:17</span>
               </div>
-              <p style={{ fontSize:15, color:C.sub, lineHeight:1.75, marginBottom:20 }}>
+              <p style={{ fontSize:15, color:C.sub, lineHeight:1.75, marginBottom:20 }}><PublicCopy field="world-mission.copy-2">
                 Manila Central Church stands as the mother church of PLWM — the Philippine Life Word Mission. Through decades of faithful ministry, we have grown to plant churches and establish mission branches across every region of the Philippines.
-              </p>
+              </PublicCopy></p>
               <div style={{ display:'flex', gap:14, flexWrap:'wrap' }}>
-                {[['108','PLWM Churches'],['60','Mission Branches'],['3','Major Island Groups']].map(([num,label])=>(
+                {[[churches.length,'PLWM Churches'],[branches.length,'Mission Branches'],['3','Major Island Groups']].map(([num,label])=>(
                   <div key={label} style={{ flex:1, minWidth:100, background:C.off, border:`1.5px solid ${C.border}`, borderRadius:10, padding:'14px', textAlign:'center' }}>
                     <div style={{ fontFamily:"'Lora',serif", fontSize:'1.8rem', fontWeight:900, color:C.blue }}>{num}</div>
                     <div style={{ fontSize:11, color:C.muted, fontWeight:600, textTransform:'uppercase', letterSpacing:'0.5px', marginTop:3 }}>{label}</div>
@@ -155,14 +177,9 @@ export function WorldMissionPage() {
             </div>
             <div>
               <div style={{ display:'flex', flexDirection:'column', gap:14 }}>
-                {[
-                  ['pin', 'Manila Region', 'Metro Manila, Calabarzon, Cavite, Batangas'],
-                  ['island', 'Visayas', 'Cebu, Iloilo, Leyte, Samar, Bohol'],
-                  ['palm', 'Mindanao', 'CDO, Davao, Cotabato, Sultan Kudarat'],
-                  ['wave', 'Palawan & Islands', 'Palawan, Masbate, Catanduanes, Basilan'],
-                ].map(([icon,name,places])=>(
+                {regions.map(({ title: name, body: places }, index)=>(
                   <div key={name} style={{ display:'flex', gap:14, alignItems:'flex-start', background:C.off, border:`1.5px solid ${C.border}`, borderRadius:10, padding:'14px 16px' }}>
-                    <span style={{ fontSize:22, flexShrink:0 }}><PublicIcon name={icon} size={20} /></span>
+                    <span style={{ fontSize:22, flexShrink:0 }}><PublicIcon name={['pin', 'island', 'palm', 'wave'][index] || 'pin'} size={20} /></span>
                     <div>
                       <div style={{ fontWeight:700, color:C.text, fontSize:14, marginBottom:3 }}>{name}</div>
                       <div style={{ fontSize:12.5, color:C.muted }}>{places}</div>
@@ -178,14 +195,8 @@ export function WorldMissionPage() {
   );
 }
 
-// ── MISSION STATUS ────────────────────────────────────────────
-export function MissionStatusPage() {
-  const [activeTab, setActiveTab] = useState('churches');
-  const [churchesExpanded, setChurchesExpanded] = useState(false);
-  const [branchesExpanded, setBranchesExpanded] = useState(false);
-
   // ── PLWM Churches (108 total from official map) ──────────
-  const CHURCHES = [
+const CHURCHES = [
     'Manila Central Church','Naga Church','Quezon City Church','Cavite Church','Ortigas Church',
     'Pili Church','Subic Church','Malolos Church','Bani Church','Tagkawayan Church',
     'Angat Church','Lapidario Church','Dasmariñas Church','Palawan Church','Calauan Church',
@@ -211,7 +222,7 @@ export function MissionStatusPage() {
   ];
 
   // ── PLWM Mission Branches (60 total from official map) ───
-  const MISSION_BRANCHES = [
+const MISSION_BRANCHES = [
     'Gapan (Cabiao)','Iriga (Naga)','Daet (Sipocot)','Caramoan (Naga)','Talisay (Sipocot)',
     'Concepcion (Angeles)','Carmen, Bohol (Cebu, Ortigas)','Pitogo (Cebu)','Rosario (Ortigas)','Lipa (Tanauan)',
     'Lopez (Tagkawayan)','Capoocan (Ortigas)','Tacloban (Cebu)','Hitaasan (Imus)','General Trias (Lapidario)',
@@ -226,9 +237,18 @@ export function MissionStatusPage() {
     'Calamba (Calauan)','Iniwaran (Burias)','San Vicente (Abongan)','Medellin (Cebu)','Gen. M. Natividad Nueva Ecija (Tarlac)',
   ];
 
+// ── MISSION STATUS ────────────────────────────────────────────
+export function MissionStatusPage() {
+  const [activeTab, setActiveTab] = useState('churches');
+  const [churchesExpanded, setChurchesExpanded] = useState(false);
+  const [branchesExpanded, setBranchesExpanded] = useState(false);
+
+  const churches = useWebsiteContent('branch-directory.churches', CHURCHES.map(name => ({ name })));
+  const branches = useWebsiteContent('branch-directory.mission-branches', MISSION_BRANCHES.map(name => ({ name })));
+
   const PREVIEW_COUNT = 30;
   const isChurches   = activeTab === 'churches';
-  const items        = isChurches ? CHURCHES : MISSION_BRANCHES;
+  const items        = isChurches ? churches : branches;
   const dotColor     = isChurches ? '#E53E3E' : C.gold;
   const expanded     = isChurches ? churchesExpanded : branchesExpanded;
   const setExpanded  = isChurches ? setChurchesExpanded : setBranchesExpanded;
@@ -243,8 +263,8 @@ export function MissionStatusPage() {
           {/* Stats — 2×2 on mobile, 4-col on desktop */}
           <div className="pub-stat-grid" style={{ marginBottom:48 }}>
             {[
-              ['108','PLWM Churches','Mother churches'],
-              ['60','Mission Branches','Nationwide'],
+              [churches.length,'PLWM Churches','Mother churches'],
+              [branches.length,'Mission Branches','Nationwide'],
               ['3','Island Groups','Luzon · Visayas · Mindanao'],
               ['17','Metro Cellgroups','Active in Manila'],
             ].map(([num,label,sub])=>(
@@ -263,14 +283,14 @@ export function MissionStatusPage() {
               onClick={() => setActiveTab('churches')}
             >
               <PublicIcon name="church" size={14} style={{ marginRight:6 }} />
-              Churches <span style={{ fontSize:12, marginLeft:4, opacity:0.65 }}>({CHURCHES.length})</span>
+              Churches <span style={{ fontSize:12, marginLeft:4, opacity:0.65 }}>({churches.length})</span>
             </button>
             <button
               className={`ms-tab ms-tab-branches${activeTab==='branches' ? ' ms-active' : ''}`}
               onClick={() => setActiveTab('branches')}
             >
               <PublicIcon name="leaf" size={14} style={{ marginRight:6 }} />
-              Mission Branches <span style={{ fontSize:12, marginLeft:4, opacity:0.65 }}>({MISSION_BRANCHES.length})</span>
+              Mission Branches <span style={{ fontSize:12, marginLeft:4, opacity:0.65 }}>({branches.length})</span>
             </button>
           </div>
 
@@ -279,7 +299,11 @@ export function MissionStatusPage() {
             {visibleItems.map((ch,i)=>(
               <div key={i} style={{ display:'flex', alignItems:'center', gap:8, padding:'7px 12px', background:C.off, borderRadius:8, border:`1px solid ${C.border}` }}>
                 <div style={{ width:6, height:6, borderRadius:'50%', background:dotColor, flexShrink:0 }} />
-                <span style={{ fontSize:12.5, color:C.text, fontWeight:500 }}>{ch}</span>
+                <div style={{ minWidth: 0, overflowWrap: 'anywhere', fontSize: 12.5, color: C.text }}>
+                  {ch.url ? <a href={ch.url} target="_blank" rel="noreferrer">{ch.name}</a> : <strong>{ch.name}</strong>}
+                  {ch.address && <div>{ch.address}</div>}
+                  {ch.phone && <div>{ch.phone}</div>}
+                </div>
               </div>
             ))}
           </div>
@@ -299,7 +323,7 @@ export function MissionStatusPage() {
           {/* CTA */}
           <div style={{ background:C.navy, borderRadius:14, padding:'28px 32px', textAlign:'center' }}>
             <div style={{ fontFamily:"'Lora',serif", fontSize:'1.3rem', color:'#fff', fontWeight:700, marginBottom:10 }}>See the Full 2026 PLWM Map</div>
-            <p style={{ fontSize:14, color:'rgba(255,255,255,0.6)', marginBottom:18, lineHeight:1.6 }}>For the complete list of all PLWM churches and mission branches, visit the PLWM International website.</p>
+            <p style={{ fontSize:14, color:'rgba(255,255,255,0.6)', marginBottom:18, lineHeight:1.6 }}><PublicCopy field="branch-directory.copy-1">For the complete list of all PLWM churches and mission branches, visit the PLWM International website.</PublicCopy></p>
             <a href="https://www.jbch.org/en/mission/?cId=451" target="_blank" rel="noopener noreferrer">
               <button style={{ background:C.gold, color:C.navy, border:'none', padding:'12px 28px', borderRadius:8, fontSize:14, fontWeight:700, cursor:'pointer', fontFamily:'inherit' }}>Visit PLWM International →</button>
             </a>
@@ -323,7 +347,7 @@ export function IntroductionPage() {
               <div style={{ display:'flex', alignItems:'center', gap:8, marginBottom:14, fontSize:11, fontWeight:700, letterSpacing:2, textTransform:'uppercase', color:C.blue }}>
                 <span style={{ width:20, height:2, background:C.blue, borderRadius:2, display:'inline-block' }} />Our Purpose
               </div>
-              <h2 style={{ fontFamily:"'Lora',serif", fontSize:'clamp(1.5rem,2.5vw,2rem)', fontWeight:700, color:C.text, marginBottom:20, lineHeight:1.3 }}>Three Core Commitments</h2>
+              <h2 style={{ fontFamily:"'Lora',serif", fontSize:'clamp(1.5rem,2.5vw,2rem)', fontWeight:700, color:C.text, marginBottom:20, lineHeight:1.3 }}><PublicCopy field="introduction.copy-1">Three Core Commitments</PublicCopy></h2>
               {[
                 { icon:'lightbulb', title:'Prove the existence of God', body:'You can meet the living God who created the heavens and the earth, governs the history of mankind, loves humanity, solidifies the foundation of righteousness, and judges the world with righteousness and holiness.' },
                 { icon:'book', title:"Testify to the truthfulness of the Bible", body:"The Bible is written by the inspiration of God that contains the amazing grace of the living God, the destiny of mankind and the gospel of Jesus Christ. The beginning and the end of human history is written in the Bible. The Bible is not a mere religious book but God's history." },
@@ -344,9 +368,9 @@ export function IntroductionPage() {
               <div style={{ background:C.navy, borderRadius:14, padding:'28px', marginBottom:20 }}>
                 <div style={{ fontFamily:"'Lora',serif", fontSize:'1.25rem', color:'#fff', fontWeight:700, marginBottom:8 }}>Manila Central Church</div>
                 <div style={{ fontSize:12, color:C.gold, fontWeight:700, textTransform:'uppercase', letterSpacing:'1px', marginBottom:16 }}>PLWM — Parañaque City, Philippines</div>
-                <p style={{ fontSize:14, color:'rgba(255,255,255,0.65)', lineHeight:1.75, marginBottom:20 }}>
+                <p style={{ fontSize:14, color:'rgba(255,255,255,0.65)', lineHeight:1.75, marginBottom:20 }}><PublicCopy field="introduction.copy-2">
                   Manila Central Church is the mother church of the Philippine Life Word Mission (PLWM) — a Gospel-centered, Bible-based mission organization with churches and mission branches across all major islands of the Philippines.
-                </p>
+                </PublicCopy></p>
                 <div style={{ borderTop:'1px solid rgba(255,255,255,0.12)', paddingTop:16, display:'flex', flexDirection:'column', gap:10 }}>
                   {[
                     ['pin', 'Address', 'Lot 2 Block 2 Filipinas Ave. UPS 5, Brgy. San Isidro, Parañaque City'],
@@ -465,6 +489,9 @@ export function WhatWeBelievePage() {
         },
   ];
 
+  const publishedBeliefs = useWebsiteContent('beliefs.sections', null);
+  const beliefs = publishedBeliefs ? publishedBeliefs.map(({ title, image, body }) => ({ title, image, items: body.split('\n').map(line => line.trim()).filter(Boolean) })) : BELIEFS;
+
   // Scroll-reveal: observe each belief section
   const rowRefs = useRef([]);
   useEffect(() => {
@@ -476,7 +503,7 @@ export function WhatWeBelievePage() {
     );
     rowRefs.current.forEach(el => { if (el) observer.observe(el); });
     return () => observer.disconnect();
-  }, []);
+  }, [publishedBeliefs]);
 
   // TOC dot active tracking
   const tocRef = useRef([]);
@@ -493,7 +520,7 @@ export function WhatWeBelievePage() {
     );
     rowRefs.current.forEach(el => { if (el) sectionObserver.observe(el); });
     return () => sectionObserver.disconnect();
-  }, []);
+  }, [publishedBeliefs]);
 
   const scrollTo = (i) => {
     rowRefs.current[i]?.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -580,20 +607,20 @@ export function WhatWeBelievePage() {
           <Link to="/introduction">Introduction</Link> /&nbsp;
           <span>What We Believe</span>
         </div>
-        <h1 style={{ fontFamily: "'Playfair Display', 'Lora', Georgia, serif" }}>What We Believe</h1>
-        <p>The doctrinal foundation of Manila Central Church — Philippine Life Word Mission</p>
+        <h1 style={{ fontFamily: "'Playfair Display', 'Lora', Georgia, serif" }}><PublicCopy field="beliefs.copy-1">What We Believe</PublicCopy></h1>
+        <p><PublicCopy field="beliefs.copy-2">The doctrinal foundation of Manila Central Church — Philippine Life Word Mission</PublicCopy></p>
       </div>
 
       {/* Intro strip */}
       <div style={{ background: '#F8F5F0', borderBottom: '1px solid #E8E2D8', padding: '28px 48px', textAlign: 'center' }}>
-        <p style={{ fontFamily: "'Crimson Pro', 'Georgia', serif", fontSize: '1.15rem', color: C.sub, lineHeight: 1.85, maxWidth: 660, margin: '0 auto', fontStyle: 'italic' }}>
+        <p style={{ fontFamily: "'Crimson Pro', 'Georgia', serif", fontSize: '1.15rem', color: C.sub, lineHeight: 1.85, maxWidth: 660, margin: '0 auto', fontStyle: 'italic' }}><PublicCopy field="beliefs.copy-3">
           These are the core beliefs that form the doctrinal foundation of our church, rooted in the Word of God and built on the Gospel of Jesus Christ.
-        </p>
+        </PublicCopy></p>
       </div>
 
       {/* Belief rows */}
       <div>
-        {BELIEFS.map((b, i) => {
+        {beliefs.map((b, i) => {
           const imageLeft = i % 2 === 0;
           const padNum = String(i + 1).padStart(2, '0');
           return (
@@ -605,7 +632,7 @@ export function WhatWeBelievePage() {
                 display: 'grid',
                 gridTemplateColumns: '1fr 1fr',
                 minHeight: 460,
-                borderBottom: i < BELIEFS.length - 1 ? '1px solid #E8E2D8' : 'none',
+                borderBottom: i < beliefs.length - 1 ? '1px solid #E8E2D8' : 'none',
                 background: i % 2 === 0 ? '#FFFFFF' : '#F8F5F0',
               }}
             >
@@ -751,7 +778,7 @@ export function WhatWeBelievePage() {
 
       {/* Sticky TOC dots */}
       <div className="wwb-toc">
-        {BELIEFS.map((b, i) => (
+        {beliefs.map((b, i) => (
           <div
             key={i}
             ref={el => tocRef.current[i] = el}
@@ -784,13 +811,13 @@ export function CIPage() {
               </div>
             </div>
             <div>
-              <h2 style={{ fontFamily:"'Lora',serif", fontSize:'1.5rem', fontWeight:700, color:C.text, marginBottom:20 }}>Philippine Life Word Mission</h2>
+              <h2 style={{ fontFamily:"'Lora',serif", fontSize:'1.5rem', fontWeight:700, color:C.text, marginBottom:20 }}><PublicCopy field="church-identity.copy-1">Philippine Life Word Mission</PublicCopy></h2>
               <p style={{ fontSize:15, color:C.sub, lineHeight:1.75, marginBottom:20 }}>
                 The name "Life Word Mission" comes from the core mission of the organization: to bring the <strong>Word of Life</strong> — the Gospel of Jesus Christ — to all people across the Philippines and the world.
               </p>
-              <p style={{ fontSize:15, color:C.sub, lineHeight:1.75, marginBottom:24 }}>
+              <p style={{ fontSize:15, color:C.sub, lineHeight:1.75, marginBottom:24 }}><PublicCopy field="church-identity.copy-2">
                 Manila Central Church serves as the anchor and mother church of PLWM in the Philippines, coordinating missions, training evangelists, and supporting the planting of churches across every region.
-              </p>
+              </PublicCopy></p>
               <div style={{ display:'flex', flexDirection:'column', gap:12 }}>
                 {[
                   [(<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg>), 'Life', 'The Gospel of Jesus Christ — the Word that gives eternal life'],
@@ -811,9 +838,9 @@ export function CIPage() {
 
           {/* Verse */}
           <div style={{ background:C.navy, borderRadius:14, padding:'28px 32px', textAlign:'center' }}>
-            <p style={{ fontFamily:"'Lora',serif", fontSize:'1.3rem', color:'#fff', lineHeight:1.65, marginBottom:10, fontStyle:'italic' }}>
+            <p style={{ fontFamily:"'Lora',serif", fontSize:'1.3rem', color:'#fff', lineHeight:1.65, marginBottom:10, fontStyle:'italic' }}><PublicCopy field="church-identity.copy-3">
               "Declare his glory among the nations, his marvelous works among all the peoples."
-            </p>
+            </PublicCopy></p>
             <span style={{ fontSize:13, color:C.gold, fontWeight:700 }}>— Psalm 96:3</span>
           </div>
         </div>

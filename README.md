@@ -93,11 +93,15 @@ Protected pages require login and the correct permission or role scope.
 | `/archives` | Archives |
 | `/audit-logs` | Audit Logs |
 | `/settings` | System Settings |
+| `/website-content` | Public Website Content |
+| `/activate-member` | Member account activation |
 | `/my-settings` | My Settings |
 | `/portal` | Member Portal |
 | `/portal/settings` | Member Portal Settings |
 
 ## Technology Stack
+
+The [CvSU system revision register](docs/SYSTEM_REVISION_IMPLEMENTATION.md) documents the revised workflows, access rules, verification and manuscript figures.
 
 ### Frontend
 

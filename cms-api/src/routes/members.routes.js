@@ -4,6 +4,7 @@ const router    = require("express").Router();
 const ctrl      = require("../controllers/members.controller");
 const auth      = require("../middlewares/verifyToken");
 const authorize = require("../middlewares/authorize");
+const requireSystemAdministrator = require("../middlewares/requireSystemAdministrator");
 const validate  = require("../middlewares/validate");
 const validateQuery = require("../middlewares/validateQuery");
 const { profileUpload, requireDurableUploadStorage } = require("../middlewares/upload-s3");
@@ -48,6 +49,6 @@ router.post("/:id/photo", auth, authorize("members", "update"), requireDurableUp
 router.patch("/:id/unassign-scope", auth, authorize("scope_assignments", "manage"), ctrl.unassignMemberFromScope);
 router.patch("/:id/archive", auth, authorize("members", "delete"), ctrl.archiveMember);
 router.post("/bulk", auth, authorize("members", "create"), csvUpload.single("file"), ctrl.bulkCreateMembers);
-router.post("/:id/link-account", auth, authorize("members", "update"), validate(linkMemberAccountSchema), ctrl.linkMemberAccount);
+router.post("/:id/link-account", auth, requireSystemAdministrator, authorize("users", "create"), validate(linkMemberAccountSchema), ctrl.linkMemberAccount);
 
 module.exports = router;

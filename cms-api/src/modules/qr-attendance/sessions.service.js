@@ -11,6 +11,7 @@ const {
   sequelize,
 } = require("./models");
 const { writeQrAudit } = require("./audit");
+const { isEventPublished } = require("../../helpers/eventVisibility.helper");
 
 const MAX_ROSTER_ADD = 200;
 
@@ -137,7 +138,7 @@ const createSession = async (data, user) => {
     if (targetType === "service" && ["cancelled", "completed"].includes(parentStatus)) {
       throw AppError.conflict("ACTIVITY_CLOSED", "Cancelled or completed services cannot add an attendance session");
     }
-    if (targetType === "event" && ["cancelled", "completed"].includes(parentStatus)) {
+    if (targetType === "event" && (!isEventPublished(parent) || ["cancelled", "completed"].includes(parentStatus))) {
       throw AppError.conflict("ACTIVITY_CLOSED", "Cancelled or completed events cannot add an attendance session");
     }
     const where = targetType === "service"
@@ -263,7 +264,7 @@ const openSession = async (sessionId, user) => sequelize.transaction(async (tran
   if (targetType === "service" && String(target.status).toLowerCase() !== "published") {
     throw AppError.conflict("SERVICE_NOT_PUBLISHED", "Publish the service before opening QR attendance");
   }
-  if (targetType === "event" && !["upcoming", "ongoing", "published"].includes(String(target.status).toLowerCase())) {
+  if (targetType === "event" && (!isEventPublished(target) || !["upcoming", "ongoing", "published"].includes(String(target.status).toLowerCase()))) {
     throw AppError.conflict("EVENT_NOT_OPEN", "Only an open event can take attendance");
   }
   if (new Date(session.ends_at) <= new Date()) {

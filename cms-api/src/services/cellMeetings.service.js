@@ -4,6 +4,7 @@ const { Op } = require("sequelize");
 const AppError = require("../helpers/AppError");
 const auditLog = require("../helpers/auditLog.helper");
 const { CellGroup, CellGroupMeeting, CellGroupMeetingAttendance, Member } = require("../models");
+const { findCellGroupLeaders } = require("./cellGroupLeadership.service");
 
 const safeFind = (M, opts) => (M?.findAll ? M.findAll(opts).catch(() => []) : Promise.resolve([]));
 
@@ -32,7 +33,9 @@ exports.getCellGroupHealthAlerts = async (user = {}) => {
     }),
   ]);
   const activeSet = new Set(recentMeetings.map((m) => Number(m.cell_group_id)));
-  const leaderless = cells.filter((c) => !c.leader_user_id).map((c) => ({ id: c.id, name: c.name, area: c.area }));
+  const leadership = await findCellGroupLeaders(cells.map((cell) => cell.id));
+  const leaderless = cells.filter((c) => !(leadership.get(Number(c.id)) || []).some((leader) => leader.is_active))
+    .map((c) => ({ id: c.id, name: c.name, area: c.area }));
   const quiet = cells.filter((c) => !activeSet.has(Number(c.id))).map((c) => ({ id: c.id, name: c.name, area: c.area }));
   return {
     total_cell_groups: cells.length,

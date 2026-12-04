@@ -1,14 +1,25 @@
 "use strict";
+const { Op } = require("sequelize");
 const { Member, User } = require("../models");
 const AppError = require("./AppError");
+
+async function claimMemberLink(memberId, transaction, { exceptUserId, activeOnly = false } = {}) {
+  const options = transaction ? { transaction, lock: transaction.LOCK.UPDATE } : {};
+  const member = await Member.findOne({ where: { id: memberId, is_deleted: 0 }, ...options });
+  if (!member || (activeOnly && member.status !== "Active")) {
+    throw AppError.notFound("MEMBER_NOT_FOUND", "Member profile is not available");
+  }
+  const where = { member_id: member.id, is_deleted: 0 };
+  if (exceptUserId != null) where.id = { [Op.ne]: exceptUserId };
+  const linked = await User.findOne({ where, ...options });
+  if (linked) throw AppError.conflict("MEMBER_LOGIN_EXISTS", "This Member already has a login. Manage that account instead.");
+  return member;
+}
 
 module.exports = async (data, transaction) => {
   const options = transaction ? { transaction, lock: transaction.LOCK.UPDATE } : {};
   if (data.member_id) {
-    const member = await Member.findOne({ where: { id: data.member_id, is_deleted: 0 }, ...options });
-    if (!member) throw AppError.notFound("MEMBER_NOT_FOUND", "Member profile is not available");
-    const linked = await User.findOne({ where: { member_id: member.id, is_deleted: 0 }, ...options });
-    if (linked) throw AppError.conflict("MEMBER_LOGIN_EXISTS", "This Member already has a login. Manage that account instead.");
+    const member = await claimMemberLink(data.member_id, transaction);
     return member.id;
   }
   const existing = await Member.findOne({ where: { email: data.email }, ...options });
@@ -28,3 +39,5 @@ module.exports = async (data, transaction) => {
   }, transaction ? { transaction } : {});
   return member.id;
 };
+
+module.exports.claimMemberLink = claimMemberLink;

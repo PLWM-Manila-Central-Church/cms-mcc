@@ -8,6 +8,7 @@ import CompactPagination from '../../components/common/CompactPagination';
 import ResponsiveTable from '../../components/common/ResponsiveTable';
 import { apiErrorMessage } from '../../utils/apiErrorMessage';
 const PastorAttendanceReport = lazy(() => import('./PastorAttendanceReport'));
+const PastAttendanceDialog = lazy(() => import('./PastAttendanceDialog'));
 
 const STATUS_META = {
   draft:     { bg: '#f1f5f9', color: '#475569' },
@@ -36,6 +37,9 @@ function SharedAttendanceOverviewPage({ hideHeader = false }) {
   const isCellGroupLeader = user?.roleName === 'Cell Group Leader'
     || (user?.roleName === 'Leader' && String(activeLeaderScopeKey || '').startsWith('cell_group:'));
   const canSearchMembers = hasPermission('members', 'read') && !isCellGroupLeader && user?.roleName !== 'Pastor';
+  const canRecordPast = ['System Admin', 'Registration Team'].includes(user?.roleName);
+  const [pastOpen, setPastOpen] = useState(false);
+  const [pastNotice, setPastNotice] = useState('');
 
   // Services table (server paginated)
   const [services, setServices] = useState([]);
@@ -87,7 +91,7 @@ function SharedAttendanceOverviewPage({ hideHeader = false }) {
     setLoadingHistory(true);
     setHistoryError('');
     try {
-      const res = await axiosInstance.get(`/attendance/member/${memberId}/history?page=${page}&limit=10`);
+      const res = await axiosInstance.get(`/attendance/member/${memberId}/history?page=${page}&limit=10&activity_type=all`);
       const d = res.data.data || {};
       setMemberHistory(d.records || []);
       setHistoryTotal(Number(d.total || 0));
@@ -141,13 +145,25 @@ function SharedAttendanceOverviewPage({ hideHeader = false }) {
                   : 'Service attendance sheets and member attendance history'}
             </p>
           </div>
-          {hasPermission('qr_attendance', 'read') && (
-            <button type="button" className="mcc-btn-secondary" onClick={() => navigate('/attendance/qr')}>
-              <MonoIcon name="attendance" size={14} /> QR Attendance
-            </button>
-          )}
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            {canRecordPast && <button type="button" className="mcc-btn-primary" onClick={() => { setPastNotice(''); setPastOpen(true); }}>Record past attendance</button>}
+            {hasPermission('qr_attendance', 'read') && (
+              <button type="button" className="mcc-btn-secondary" onClick={() => navigate('/attendance/qr')}>
+                <MonoIcon name="attendance" size={14} /> QR Attendance
+              </button>
+            )}
+          </div>
         </div>
       )}
+      {pastNotice && <p role="status">{pastNotice}</p>}
+      {pastOpen && <Suspense fallback={<p role="status">Loading attendance form…</p>}><PastAttendanceDialog
+        onClose={() => setPastOpen(false)} onSaved={(message) => {
+          setPastOpen(false);
+          setPastNotice(message);
+          fetchServices();
+          if (selectedMember) loadHistory(selectedMember.id, historyPage);
+        }}
+      /></Suspense>}
 
       {canSearchMembers && (
         <section style={s.section}>
@@ -193,13 +209,13 @@ function SharedAttendanceOverviewPage({ hideHeader = false }) {
                 <div className="mcc-table-scroll">
                   <table style={s.table}>
                     <thead>
-                      <tr><th style={s.th}>Service</th><th style={s.th}>Date</th><th style={s.th}>Method</th><th style={s.th}>Checked in</th></tr>
+                      <tr><th style={s.th}>Service or event</th><th style={s.th}>Date</th><th style={s.th}>Method</th><th style={s.th}>Checked in</th></tr>
                     </thead>
                     <tbody>
                       {memberHistory.map((r) => (
-                        <tr key={r.id}>
-                          <td style={s.td}><strong>{r.service_title}</strong></td>
-                          <td style={s.td}>{formatDate(r.service_date)} · {formatTime(r.service_time)}</td>
+                        <tr key={`${r.activity_type || 'service'}-${r.id}`}>
+                          <td style={s.td}><strong>{r.activity_title || r.service_title}</strong>{r.activity_type === 'event' && r.session_title && r.session_title !== r.activity_title && <div>{r.session_title}</div>}</td>
+                          <td style={s.td}>{formatDate(r.activity_date || r.service_date)}{r.service_time ? ` · ${formatTime(r.service_time)}` : ''}</td>
                           <td style={s.td}>{String(r.check_in_method || '—').replace(/_/g, ' ')}</td>
                           <td style={s.td}>{formatCheckedIn(r.checked_in_at)}</td>
                         </tr>

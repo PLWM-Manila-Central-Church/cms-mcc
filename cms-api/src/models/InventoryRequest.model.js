@@ -26,6 +26,8 @@ const InventoryRequest = sequelize.define(
     },
     reviewed_by: { type: DataTypes.INTEGER.UNSIGNED, allowNull: true },
     review_note: { type: DataTypes.TEXT, allowNull: true },
+    rejection_reason: { type: DataTypes.STRING(40), allowNull: true },
+    fulfillment_state: { type: DataTypes.STRING(20), allowNull: true },
   },
   {
     tableName: "inventory_requests",

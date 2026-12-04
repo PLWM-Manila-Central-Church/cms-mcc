@@ -1,3 +1,6 @@
+export const hasMemberPortal = (user) => user?.roleName === 'Member'
+  || Boolean(user?.memberId && ['Leader', 'Cell Group Leader', 'Group Leader', 'Ministry Leader'].includes(user.roleName));
+
 export const ROLE_ALLOWED_PATHS = {
   // Members use self-scoped APIs through the standalone portal only.
   Member: ['/portal'],
@@ -66,6 +69,7 @@ export const DEFAULT_TABS = [
 ];
 
 export const isAllowedForRolePath = (roleName, pathname, leaderAssignments = [], leaderScopeKey = null) => {
+  if (pathname === '/website-content') return roleName === 'System Admin';
   if (pathname === '/bible-reading' || pathname.startsWith('/bible-reading/')) {
     return roleName === 'Registration Team' || roleName === 'Pastor';
   }
@@ -95,6 +99,8 @@ export const isAllowedForRolePath = (roleName, pathname, leaderAssignments = [],
 };
 
 export const isVisibleNavItem = (item, user, hasPermission) => {
+  if (item.path === '/portal') return user?.roleName !== 'Member' && hasMemberPortal(user);
+  if (item.path === '/website-content') return user?.roleName === 'System Admin';
   if (item.path === '/bible-reading') return ['Registration Team', 'Pastor'].includes(user?.roleName);
   if (item.path === '/outreach') return isAllowedForRolePath(user?.roleName, item.path, user?.leaderAssignments, user?.activeLeaderScopeKey) && hasPermission('outreach', 'read');
   if (item.path === '/reports/team-attendance' && !['Leader', 'Cell Group Leader', 'Group Leader', 'Ministry Leader'].includes(user?.roleName)) return false;

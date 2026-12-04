@@ -30,9 +30,9 @@ describe("event image member visibility", () => {
     expect(Event.findOne).toHaveBeenCalledWith(expect.objectContaining({
       where: expect.objectContaining({
         is_deleted: 0,
-        status: { [require("sequelize").Op.in]: ["Upcoming", "Ongoing"] },
+        status: { [require("sequelize").Op.in]: ["Upcoming", "Ongoing", "Completed"] },
       }),
-      attributes: ["id", "image_key"],
+      attributes: ["id", "image_key", "lifecycle_status", "created_by"],
     }));
   });
 

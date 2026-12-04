@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import axiosInstance from '../../api/axiosInstance';
 import PortalDialog from './PortalDialog';
+import downloadPrivateFile from '../../utils/downloadPrivateFile';
 
 const manilaMonth = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' }).slice(0, 7);
 const manilaToday = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
@@ -18,26 +19,28 @@ const shiftMonth = (month, delta) => {
   return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, '0')}`;
 };
 
-export default function BibleReadingPanel({ c, f, labels = {}, showToast }) {
+export default function BibleReadingPanel({ c, f, labels = {}, showToast, initialMonth }) {
   const t = labels;
-  const [month, setMonth] = useState(manilaMonth);
+  const [month, setMonth] = useState(() => initialMonth || manilaMonth());
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [selected, setSelected] = useState('');
+  const [evidence, setEvidence] = useState(null);
+  const [proofBusy, setProofBusy] = useState(false);
 
-  const load = useCallback(async () => {
+  useEffect(() => {
+    const controller = new AbortController();
     setLoading(true); setError('');
-    try {
-      const response = await axiosInstance.get('/member-portal/bible-reading', { params: { month } });
-      setData(response.data.data);
-    } catch (requestError) {
-      setError(requestError.response?.data?.message || 'The reading plan could not be loaded.');
-    } finally { setLoading(false); }
+    setEvidence(null);
+    axiosInstance.get('/member-portal/bible-reading', { params: { month }, signal: controller.signal })
+      .then((response) => { if (!controller.signal.aborted) setData(response.data.data); })
+      .catch((requestError) => {
+        if (!controller.signal.aborted) setError(requestError.response?.data?.message || 'The reading plan could not be loaded.');
+      }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
   }, [month]);
-
-  useEffect(() => { load(); }, [load]);
 
   const completed = useMemo(() => new Set(data?.completed || []), [data]);
   const today = data?.today || manilaToday();
@@ -47,15 +50,17 @@ export default function BibleReadingPanel({ c, f, labels = {}, showToast }) {
 
   const activeDay = data?.days.find((day) => day.date === selected) || null;
   const isRead = Boolean(activeDay) && completed.has(activeDay.date);
-  const canToggle = Boolean(activeDay) && !activeDay.placeholder && activeDay.date <= today;
+  const canToggle = Boolean(activeDay) && !activeDay.placeholder && activeDay.date <= today && (!isRead || !['pending', 'approved'].includes(data?.proof?.status));
+  const canSubmitProof = Boolean(data?.year_target && data.year_completed >= data.year_target && (!data.proof || data.proof.status === 'returned'));
 
   const toggle = async () => {
     if (!activeDay || !canToggle || busy) return;
     setBusy(true);
     try {
-      const response = await axiosInstance.post(`/member-portal/bible-reading/${activeDay.date}`);
-      const nowRead = response.data.data.completed;
+      const response = await axiosInstance.put(`/member-portal/bible-reading/${activeDay.date}`, { completed: !isRead });
+      const { completed: nowRead, year_target, year_completed, proof } = response.data.data;
       setData((current) => {
+        if (!current || current.month !== activeDay.date.slice(0, 7)) return current;
         const next = new Set(current.completed);
         if (nowRead) next.add(activeDay.date); else next.delete(activeDay.date);
         const list = [...next];
@@ -64,11 +69,28 @@ export default function BibleReadingPanel({ c, f, labels = {}, showToast }) {
           completed: list,
           count: list.length,
           percent: current.target > 0 ? Math.round((list.length / current.target) * 100) : 0,
+          year_target, year_completed, proof,
         };
       });
     } catch (requestError) {
-      showToast?.(requestError.response?.data?.message || 'That reading could not be updated.', 'error');
+      showToast?.(requestError.response?.data?.error?.message || requestError.response?.data?.message || 'That reading could not be updated.', 'error');
     } finally { setBusy(false); }
+  };
+
+  const submitProof = async (event) => {
+    event.preventDefault();
+    if (!canSubmitProof || !evidence || proofBusy) return;
+    const year = data.year;
+    const form = new FormData();
+    form.append('evidence', evidence);
+    setProofBusy(true);
+    try {
+      const response = await axiosInstance.post(`/member-portal/bible-reading/proofs/${year}`, form);
+      setData((current) => current?.year === year ? { ...current, proof: response.data.data } : current);
+      setEvidence(null);
+    } catch (requestError) {
+      showToast?.(requestError.response?.data?.error?.message || requestError.response?.data?.message || 'Your evidence could not be submitted.', 'error');
+    } finally { setProofBusy(false); }
   };
 
   const memory = data?.memoryVerse;
@@ -133,7 +155,7 @@ export default function BibleReadingPanel({ c, f, labels = {}, showToast }) {
 
         <div style={{ padding: '12px 16px 16px' }}>
           {error && <p role="alert" style={{ margin: '0 0 10px', color: c.danger, fontSize: f.sm }}>{error}</p>}
-          {loading && !data ? <p style={{ margin: 0, color: c.t3, fontSize: f.sm }}>{t.loading || 'Loading…'}</p> : data && (
+          {loading ? <p style={{ margin: 0, color: c.t3, fontSize: f.sm }}>{t.loading || 'Loading…'}</p> : data?.month === month && (
             <>
               <div style={{ height: 6, borderRadius: 99, background: c.borderL, overflow: 'hidden', marginBottom: 14 }}>
                 <div style={{ height: '100%', width: `${Math.min(100, data.percent || 0)}%`, background: c.accent }} />
@@ -193,6 +215,24 @@ export default function BibleReadingPanel({ c, f, labels = {}, showToast }) {
           )}
         </div>
       </section>
+      {!loading && data?.month === month && data.year_target > 0 && (
+        <section aria-label="Annual reading evidence" style={{ ...card, padding: '16px 18px', color: c.t1 }}>
+          <h3 style={{ fontSize: f.base, margin: '0 0 6px' }}>{data.year} completion evidence</h3>
+          <p style={{ margin: 0, fontSize: f.sm, color: c.t3 }}>{data.year_completed} of {data.year_target} assigned readings completed</p>
+          {data.proof && <div style={{ marginTop: 8, fontSize: f.sm }}>
+            <strong role="status">{({ pending: 'Awaiting review', approved: 'Approved', returned: 'Returned for changes' })[data.proof.status]}</strong>
+            {data.proof.review_reason && <p style={{ margin: '4px 0', overflowWrap: 'anywhere' }}>{data.proof.review_reason}</p>}
+            <button type="button" className="mcc-btn-secondary" onClick={() => downloadPrivateFile(`/member-portal/bible-reading/proofs/${data.proof.id}/file`, `${data.year}-reading-evidence`).catch(() => showToast?.('Your evidence file could not be downloaded.', 'error'))}>Download submission</button>
+          </div>}
+          {canSubmitProof && <form onSubmit={submitProof} style={{ display: 'grid', gap: 8, justifyItems: 'start', marginTop: 12 }}>
+            <label style={{ display: 'grid', gap: 4, maxWidth: '100%', fontSize: f.sm }}>
+              Evidence image or PDF, up to 10 MB
+              <input key={data.proof?.id || data.year} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={(event) => setEvidence(event.target.files[0] || null)} required style={{ minWidth: 0, maxWidth: '100%' }} />
+            </label>
+            <button type="submit" className="mcc-btn-primary" disabled={proofBusy || !evidence}>{proofBusy ? 'Submitting…' : 'Submit evidence'}</button>
+          </form>}
+        </section>
+      )}
       {activeDay && (
         <PortalDialog onClose={() => selected === activeDay.date && setSelected('')} label={fullDate(activeDay.date)} width={520}>
           <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 16, padding: '20px 22px 14px', borderBottom: `1px solid ${c.borderL}` }}>
@@ -223,7 +263,7 @@ export default function BibleReadingPanel({ c, f, labels = {}, showToast }) {
             )}
             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10, borderTop: `1px solid ${c.borderL}`, paddingTop: 14 }}>
               <span style={{ fontSize: f.xs, color: c.t3 }}>
-                {t.referencesNote || 'References from the 2026 reading plan. Chapter text is not stored here.'}
+                {t.referencesNote || 'References from the published reading plan.'}
               </span>
               {canToggle && (
                 <button

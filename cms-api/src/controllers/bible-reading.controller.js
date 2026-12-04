@@ -1,6 +1,9 @@
 "use strict";
 
 const bibleReadingService = require("../services/bibleReading.service");
+const annual = require("../services/bibleReadingYear.service");
+const { sendStoredUpload } = require("../middlewares/upload-s3");
+const planTemplate = require("../data/bible-reading-2026.json");
 
 const currentMonth = () => new Date().toLocaleDateString("en-CA", { timeZone: "Asia/Manila" }).slice(0, 7);
 
@@ -42,4 +45,41 @@ exports.deleteVerse = async (req, res, next) => {
     const data = await bibleReadingService.deleteVerse(req.params.id);
     res.json({ success: true, data });
   } catch (err) { next(err); }
+};
+
+exports.downloadPlanTemplate = (_req, res) => res.json(planTemplate);
+
+exports.previewPlan = (req, res, next) => {
+  try {
+    const { year, days } = annual.validatePlan(req.body);
+    res.json({ success: true, data: { year, target_days: days } });
+  } catch (error) { next(error); }
+};
+
+exports.publishPlan = async (req, res, next) => {
+  try {
+    const data = await annual.publishPlan(req.body, req.user.userId);
+    res.status(201).json({ success: true, data });
+  } catch (error) { next(error); }
+};
+
+exports.listProofs = async (req, res, next) => {
+  try {
+    const data = await annual.listProofs(req.query.year || currentMonth().slice(0, 4));
+    res.json({ success: true, data });
+  } catch (error) { next(error); }
+};
+
+exports.reviewProof = async (req, res, next) => {
+  try {
+    const data = await annual.reviewProof(req.params.id, req.body.decision, req.body.reason, req.user.userId);
+    res.json({ success: true, data });
+  } catch (error) { next(error); }
+};
+
+exports.downloadProof = async (req, res, next) => {
+  try {
+    const proof = await annual.getProof(req.params.id);
+    return await sendStoredUpload(proof.storage_key, res, { cacheControl: "private, no-store" });
+  } catch (error) { return next(error); }
 };

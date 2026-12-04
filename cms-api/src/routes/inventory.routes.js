@@ -10,6 +10,7 @@ const validateQuery = require("../middlewares/validateQuery");
 const {
   createItemSchema, updateItemSchema,
   createRequestSchema, reviewRequestSchema,
+  fulfillRequestSchema, returnBorrowingSchema,
   createUsageSchema,
   createCategorySchema, updateCategorySchema,
   getItemsQuerySchema, getRequestsQuerySchema, getUsageQuerySchema,
@@ -60,6 +61,8 @@ router.get("/requests/:id",  auth, authorize("inventory", "read"), ctrl.getReque
 router.post("/requests",                   auth, authorize("inventory", "read"), guardInventoryRequestCreate, validate(createRequestSchema), ctrl.createRequest);
 router.put("/requests/:id/review",         auth, authorize("inventory", "update"), validate(reviewRequestSchema), ctrl.reviewRequest);
 router.patch("/requests/:id/review",       auth, authorize("inventory", "update"), validate(reviewRequestSchema), ctrl.reviewRequest);
+router.post("/requests/:id/fulfill", auth, authorize("inventory", "update"), validate(fulfillRequestSchema), ctrl.fulfillRequest);
+router.post("/requests/:id/release", auth, authorize("inventory", "update"), ctrl.releaseReservation);
 
 // ── Phase 7: Authoritative Stock Ledger, Borrowing, Maintenance & Extended Reports ──
 router.get("/transactions", auth, authorize("inventory", "read"), async (req, res, next) => {
@@ -86,7 +89,7 @@ router.post("/borrowings", auth, authorize("inventory", "update"), async (req, r
     res.status(201).json({ success: true, data });
   } catch (err) { next(err); }
 });
-router.post("/borrowings/:id/return", auth, authorize("inventory", "update"), async (req, res, next) => {
+router.post("/borrowings/:id/return", auth, authorize("inventory", "update"), validate(returnBorrowingSchema), async (req, res, next) => {
   try {
     const data = await invUpgrade.returnBorrowing(req.params.id, req.body, req.user);
     res.json({ success: true, data });

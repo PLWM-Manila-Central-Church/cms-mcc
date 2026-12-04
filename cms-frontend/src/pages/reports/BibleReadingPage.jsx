@@ -4,6 +4,7 @@ import axiosInstance from '../../api/axiosInstance';
 import IconActionButton from '../../components/common/IconActionButton';
 import { sanitizeScriptureRef } from '../../utils/inputConstraints';
 import { useAuth } from '../../context/AuthContext';
+import AnnualReadingTools from './AnnualReadingTools';
 
 const currentMonth = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' }).slice(0, 7);
 const monthLabel = (month) => new Date(`${month}-01T00:00:00Z`).toLocaleDateString('en-PH', {
@@ -276,6 +277,10 @@ export default function BibleReadingPage() {
           </>
         )}
       </section>
+
+      <AnnualReadingTools year={month.slice(0, 4)} canManage={canManageVerses} styles={S} onPublish={(year) => {
+        if (String(year) === month.slice(0, 4)) load(); else setMonth(`${year}-01`);
+      }} />
 
       <section style={S.panel} aria-label="Memory verses">
         <h2 style={S.panelTitle}>Memory verses</h2>

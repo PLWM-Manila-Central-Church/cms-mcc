@@ -11,7 +11,10 @@ const {
   resetPasswordSchema,
   changePasswordSchema,
   logoutSchema,
+  requestMemberActivationSchema,
+  confirmMemberActivationSchema,
 } = require("../validators/auth.validator");
+const activation = require("../services/memberActivation.service");
 
 // Fix #1 — validate request bodies on every auth endpoint
 router.post("/login",           validate(loginSchema),           ctrl.login);
@@ -24,5 +27,19 @@ router.post("/forgot-password", validate(forgotPasswordSchema),  ctrl.forgotPass
 router.post("/reset-password",  validate(resetPasswordSchema),   ctrl.resetPassword);
 router.put("/change-password",  auth, validate(changePasswordSchema), ctrl.changePassword);
 router.post("/logout",          auth, validate(logoutSchema),    ctrl.logout);
+
+router.post("/member-activation/request", validate(requestMemberActivationSchema), async (req, res, next) => {
+  try {
+    const data = await activation.requestActivation(req.body);
+    return res.status(202).json({ success: true, data });
+  } catch (err) { next(err); }
+});
+
+router.post("/member-activation/confirm", validate(confirmMemberActivationSchema), async (req, res, next) => {
+  try {
+    const data = await activation.confirmActivation(req.body);
+    return res.json({ success: true, data });
+  } catch (err) { next(err); }
+});
 
 module.exports = router;

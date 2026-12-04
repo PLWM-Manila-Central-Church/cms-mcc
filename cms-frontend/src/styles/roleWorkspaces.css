@@ -128,7 +128,14 @@
 .member-tab-intro { flex-wrap:wrap; gap:8px; margin-bottom:10px; }
 .member-tab-intro h2 { margin:0; }
 .member-calendar-controls { display:inline-flex; flex-wrap:wrap; align-items:center; margin-inline-start:auto; }
-.member-calendar-controls select { font:inherit; margin-inline-start:6px; padding:6px 8px; }
+.member-calendar-controls select {
+  min-height: 40px;
+  margin-inline-start: 6px;
+  padding: 6px 8px;
+  border: 1px solid;
+  border-radius: 8px;
+  font: inherit;
+}
 .mcc-portal main { min-width:0; overflow-wrap:anywhere; }
 @media (max-width:768px) {
   .member-welcome { padding:12px 14px; margin-bottom:10px; gap:6px; }

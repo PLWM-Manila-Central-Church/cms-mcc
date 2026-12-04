@@ -76,6 +76,12 @@ const refreshLimiter = rateLimit({
   message: { message: "Too many requests. Try again later." },
 });
 
+const memberActivationLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 15,
+  message: { message: "Too many activation attempts. Try again later." },
+});
+
 // ── Global API limiter ────────────────────────────────────────
 // Catches runaway clients / frontend bugs before they exhaust the DB pool.
 const globalLimiter = rateLimit({
@@ -120,6 +126,7 @@ const mountRateLimiters = (app) => {
   app.use("/api/auth/reset-password",  resetPasswordLimiter);
   app.use("/api/auth/refresh-token",   refreshLimiter);
   app.use("/api/auth/refresh",         refreshLimiter);
+  app.use("/api/auth/member-activation", memberActivationLimiter);
 
   app.use("/api/", globalLimiter);
   app.use("/api/qr-attendance", qrNetworkLimiter);

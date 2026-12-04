@@ -17,6 +17,7 @@ const Notification = sequelize.define(
     // Deep-link columns (added by migration 20260324000002)
     reference_id:   { type: DataTypes.INTEGER.UNSIGNED, allowNull: true, defaultValue: null },
     reference_type: { type: DataTypes.STRING(50),        allowNull: true, defaultValue: null },
+    transition_key: { type: DataTypes.STRING(64), allowNull: true },
     is_read: { type: DataTypes.TINYINT, allowNull: false, defaultValue: 0 },
     read_at: { type: DataTypes.DATE,    allowNull: true },
     is_deleted: { type: DataTypes.TINYINT, allowNull: false, defaultValue: 0 },
@@ -33,6 +34,7 @@ const Notification = sequelize.define(
     indexes: [
       { fields: ["user_id", "is_read"], name: "idx_notif_user_read" },
       { fields: ["user_id", "createdAt"], name: "idx_notifications_user_created" },
+      { fields: ["user_id", "transition_key"], name: "uq_notifications_transition", unique: true },
     ],
   },
 );

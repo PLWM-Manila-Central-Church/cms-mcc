@@ -772,6 +772,8 @@ export default function DashboardPage() {
         </nav>
       )}
 
+      {role === 'Finance Team' && <MyEventAssignments portal hideWhenEmpty />}
+
       <section className="role-dashboard-metrics" style={{ ...S.metrics, gridTemplateColumns: metricCols }}>
         {metrics.map((item) => (
           <MetricCard key={item.label} item={item} accent={accent} onOpen={navigate} />
@@ -1103,3 +1105,4 @@ const S = {
     whiteSpace: 'nowrap',
   },
 };
+import MyEventAssignments from '../../components/events/MyEventAssignments';

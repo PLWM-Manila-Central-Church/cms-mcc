@@ -4,6 +4,8 @@ const { Op, fn, col, QueryTypes } = require("sequelize");
 const sequelize = require("../config/db");
 const AppError = require("../helpers/AppError");
 const auditLog = require("../helpers/auditLog.helper");
+const { notifyActivity, notifyRoles } = require("./notifications.service");
+const dateOnlyInTimezone = require("../helpers/dateOnlyInTimezone");
 const {
   Fund,
   Account,
@@ -327,41 +329,46 @@ exports.createExpenseRequest = async (payload, user) => {
   if (!["draft", "pending_approval", "paid"].includes(initialStatus)) {
     throw AppError.badRequest("VALIDATION_ERROR", "Invalid initial expense status.");
   }
-  const dateStr = payload.date || new Date().toISOString().slice(0, 10);
-  const created = await Expense.create({
-    transaction_number: generateTxNumber("EXP", dateStr),
-    category_id: Number(payload.category_id),
-    payment_method_id: Number(payload.payment_method_id),
-    fund_id: payload.fund_id ? Number(payload.fund_id) : null,
-    account_id: payload.account_id ? Number(payload.account_id) : null,
-    event_id: payload.event_id ? Number(payload.event_id) : null,
-    ministry_group_id: payload.ministry_group_id ? Number(payload.ministry_group_id) : null,
-    date: dateStr,
-    amount,
-    payee: payload.payee || null,
-    description: payload.description || null,
-    remarks: payload.remarks || null,
-    status: initialStatus,
-    requested_by: user.userId,
-    created_by: user.userId,
-    ...(initialStatus === "paid" ? { paid_by: user.userId, paid_at: new Date() } : {}),
-  });
-
-  if (initialStatus === "pending_approval" && FinanceApproval?.create) {
-    await FinanceApproval.create({
-      entity_type: "expense",
-      entity_id: created.id,
-      action: "submitted",
-      actor_user_id: user.userId,
+  const dateStr = payload.date || dateOnlyInTimezone();
+  const created = await sequelize.transaction(async (transaction) => {
+    const expense = await Expense.create({
+      transaction_number: generateTxNumber("EXP", dateStr),
+      category_id: Number(payload.category_id),
+      payment_method_id: Number(payload.payment_method_id),
+      fund_id: payload.fund_id ? Number(payload.fund_id) : null,
+      account_id: payload.account_id ? Number(payload.account_id) : null,
+      event_id: payload.event_id ? Number(payload.event_id) : null,
+      ministry_group_id: payload.ministry_group_id ? Number(payload.ministry_group_id) : null,
+      date: dateStr,
+      amount,
+      payee: payload.payee || null,
+      description: payload.description || null,
       remarks: payload.remarks || null,
-    }).catch(() => {});
-  }
+      status: initialStatus,
+      requested_by: user.userId,
+      created_by: user.userId,
+      ...(initialStatus === "paid" ? { paid_by: user.userId, paid_at: new Date() } : {}),
+    }, { transaction });
+    if (initialStatus === "pending_approval") {
+      const history = await FinanceApproval.create({
+        entity_type: "expense", entity_id: expense.id, action: "submitted", actor_user_id: user.userId,
+        remarks: payload.remarks || null,
+      }, { transaction });
+      await notifyRoles(["Finance Team", "System Admin"], {
+        type: "expense_submitted", message: "An expense request is waiting for review.",
+        reference_id: expense.id, reference_type: "expense", transitionKey: history.id, transaction,
+      });
+    }
+    return expense;
+  });
   auditLog.log({ userId: user.userId, action: "CREATE_EXPENSE_REQUEST", targetTable: "expenses", targetId: created.id });
   return created;
 };
 
-exports.transitionExpenseStatus = async (expenseId, action, payload = {}, user) => {
-  const expense = await Expense.findByPk(expenseId);
+exports.transitionExpenseStatus = async (expenseId, action, payload = {}, user) => sequelize.transaction(async (transaction) => {
+  const expense = await Expense.findOne({
+    where: { id: expenseId, is_deleted: 0 }, transaction, lock: transaction.LOCK.UPDATE,
+  });
   if (!expense) throw AppError.notFound("RECORD_NOT_FOUND", "Expense not found");
 
   const now = new Date();
@@ -369,7 +376,7 @@ exports.transitionExpenseStatus = async (expenseId, action, payload = {}, user) 
     if (!["draft", "rejected"].includes(expense.status)) {
       throw AppError.badRequest("INVALID_STATE", `Cannot submit an expense in status '${expense.status}'.`);
     }
-    await expense.update({ status: "pending_approval", rejection_reason: null });
+    await expense.update({ status: "pending_approval", rejection_reason: null }, { transaction });
   } else if (action === "approve") {
     if (expense.status !== "pending_approval") {
       throw AppError.badRequest("INVALID_STATE", "Only pending expenses can be approved.");
@@ -378,14 +385,14 @@ exports.transitionExpenseStatus = async (expenseId, action, payload = {}, user) 
     if (expense.requested_by && Number(expense.requested_by) === Number(user.userId) && user.roleName !== "System Admin") {
       throw AppError.forbidden("A different authorized approver must approve this expense request.");
     }
-    await expense.update({ status: "approved", approved_by: user.userId, approved_at: now, rejection_reason: null });
+    await expense.update({ status: "approved", approved_by: user.userId, approved_at: now, rejection_reason: null }, { transaction });
   } else if (action === "reject") {
     if (!["pending_approval", "approved"].includes(expense.status)) {
       throw AppError.badRequest("INVALID_STATE", "Only pending or approved expenses can be rejected.");
     }
     const reason = String(payload.reason || "").trim();
     if (!reason) throw AppError.badRequest("VALIDATION_ERROR", "Rejection reason is required.");
-    await expense.update({ status: "rejected", rejection_reason: reason });
+    await expense.update({ status: "rejected", rejection_reason: reason }, { transaction });
   } else if (action === "mark-paid") {
     if (expense.status !== "approved") {
       throw AppError.badRequest("INVALID_STATE", "Only approved expenses can be marked as paid.");
@@ -396,12 +403,12 @@ exports.transitionExpenseStatus = async (expenseId, action, payload = {}, user) 
       paid_at: now,
       payment_reference: payload.payment_reference || expense.payment_reference || null,
       account_id: payload.account_id ? Number(payload.account_id) : expense.account_id,
-    });
+    }, { transaction });
   } else if (action === "cancel") {
     if (expense.status === "paid") {
       throw AppError.badRequest("INVALID_STATE", "Paid expenses cannot be cancelled; archive with reason instead.");
     }
-    await expense.update({ status: "cancelled", remarks: payload.remarks || expense.remarks });
+    await expense.update({ status: "cancelled", remarks: payload.remarks || expense.remarks }, { transaction });
   } else {
     throw AppError.badRequest("VALIDATION_ERROR", "Unsupported workflow action.");
   }
@@ -413,18 +420,25 @@ exports.transitionExpenseStatus = async (expenseId, action, payload = {}, user) 
     "mark-paid": "paid",
     cancel: "cancelled",
   };
-  if (FinanceApproval?.create) {
-    await FinanceApproval.create({
-      entity_type: "expense",
-      entity_id: expense.id,
-      action: auditActionMap[action],
-      actor_user_id: user.userId,
-      remarks: payload.reason || payload.remarks || payload.payment_reference || null,
-    }).catch(() => {});
+  const history = await FinanceApproval.create({
+    entity_type: "expense", entity_id: expense.id, action: auditActionMap[action],
+    actor_user_id: user.userId, remarks: payload.reason || payload.remarks || payload.payment_reference || null,
+  }, { transaction });
+  const notification = {
+    type: "expense_" + auditActionMap[action],
+    reference_id: expense.id, reference_type: "expense", transitionKey: history.id, transaction,
+  };
+  if (action === "submit") {
+    await notifyRoles(["Finance Team", "System Admin"], { ...notification, message: "An expense request is waiting for review." });
+  } else {
+    await notifyActivity({
+      ...notification, userIds: [expense.requested_by],
+      message: "Your expense request was " + auditActionMap[action] + ".",
+    });
   }
-  auditLog.log({ userId: user.userId, action: `EXPENSE_${auditActionMap[action].toUpperCase()}`, targetTable: "expenses", targetId: expense.id });
+  await auditLog.log({ userId: user.userId, action: "EXPENSE_" + auditActionMap[action].toUpperCase(), targetTable: "expenses", targetId: expense.id }, { transaction });
   return expense;
-};
+});
 
 // ── Finance Overview
 exports.getFinanceOverview = async ({ date_from, date_to } = {}) => {

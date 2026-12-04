@@ -2,6 +2,7 @@
 
 const jwt = require("jsonwebtoken");
 const { User, Role, Member, MinistryRole, CellGroup, MinistryGroup, UserLeaderAssignment } = require("../models");
+const { effectiveCellGroup } = require("../services/leaderAssignments.service");
 
 module.exports = async (req, res, next) => {
   // Read token from cookie first, then fall back to Authorization header
@@ -36,7 +37,7 @@ module.exports = async (req, res, next) => {
     if (!user.is_active) return res.status(401).json({ message: "Account deactivated" });
 
     let leaderAssignments = [];
-    if (user.role.role_name === "Leader") {
+    if (["Leader", "Cell Group Leader"].includes(user.role.role_name)) {
       try {
         const rows = await UserLeaderAssignment.findAll({
           where: { user_id: user.id },
@@ -48,6 +49,8 @@ module.exports = async (req, res, next) => {
         return next(databaseError);
       }
     }
+
+    const cellGroupId = effectiveCellGroup(user, leaderAssignments);
 
     // ── Force password change: block all endpoints except change-password and logout ──
     if (user.force_password_change === 1) {
@@ -78,10 +81,10 @@ module.exports = async (req, res, next) => {
       cellGroupId:        user.member?.cell_group_id || null,
       groupId:            user.member?.group_id || null,
       forcePasswordChange: user.force_password_change,
-      leadsCellGroupId:   user.leads_cell_group_id || null,
+      leadsCellGroupId:   cellGroupId,
       leadsGroupId:       user.leads_group_id      || null,
       leadsMinistryId:    user.leads_ministry_id    || null,
-      leadsCellGroupName: user.leadsCellGroup?.name || null,
+      leadsCellGroupName: cellGroupId === Number(user.leadsCellGroup?.id) ? user.leadsCellGroup.name : null,
       leadsGroupName:     user.leadsGroup?.name     || null,
       leadsMinistryName:  user.leadsMinistry?.name  || null,
       leadershipRevision: Number(user.leadership_revision || 0),

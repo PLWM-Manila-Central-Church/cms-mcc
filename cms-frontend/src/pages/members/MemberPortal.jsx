@@ -14,6 +14,7 @@ import BibleReadingPanel from '../../components/portal/BibleReadingPanel';
 import MinistrySchedulePanel from '../../components/portal/MinistrySchedulePanel';
 import PortalEngagementPanel from '../../components/portal/PortalEngagementPanel';
 import PortalEventCalendar from '../../components/portal/PortalEventCalendar';
+import MyEventAssignments from '../../components/events/MyEventAssignments';
 import PortalDialog from '../../components/portal/PortalDialog';
 import { uploadUrl } from '../../utils/uploadUrl';
 import { eventImageSrc } from '../../utils/eventImage';
@@ -93,7 +94,7 @@ const BIBLE_LBL = {
     previousMonth: 'Previous month', nextMonth: 'Next month', loading: 'Loading the reading plan…',
     selectedDay: 'Selected day', closeDay: 'Close day readings', markRead: 'Mark as read', markUnread: 'Mark as unread',
     noReading: 'No reading is published for this day.', futureDay: 'You can mark this day once it arrives.', oldTestament: 'Old Testament', newTestament: 'New Testament',
-    psalmsProverbs: 'Psalms / Proverbs', referencesNote: 'References from the 2026 reading plan. Chapter text is not stored here.',
+    psalmsProverbs: 'Psalms / Proverbs', referencesNote: 'References from the published reading plan.',
   },
   tl: {
     memoryVerse: 'Talata ng alaala', forSunday: 'Para sa Linggo', noVerse: 'Wala pang talata ng alaala para sa iyong grupo.',
@@ -102,7 +103,7 @@ const BIBLE_LBL = {
     previousMonth: 'Nakaraang buwan', nextMonth: 'Susunod na buwan', loading: 'Naglo-load ng plano ng pagbasa…',
     selectedDay: 'Napiling araw', closeDay: 'Isara ang pagbasa', markRead: 'Markahan bilang nabasa', markUnread: 'Markahan bilang hindi pa nabasa',
     noReading: 'Walang nakasulat na pagbasa para sa araw na ito.', futureDay: 'Maaari mong markahan ang araw na ito kapag dumating na.', oldTestament: 'Lumang Tipan', newTestament: 'Bagong Tipan',
-    psalmsProverbs: 'Mga Awit / Kawikaan', referencesNote: 'Mga sanggunian mula sa 2026 reading plan. Walang teksto ng kabanata rito.',
+    psalmsProverbs: 'Mga Awit / Kawikaan', referencesNote: 'Mga sanggunian mula sa inilathalang plano sa pagbabasa.',
   },
 };
 
@@ -439,7 +440,11 @@ function OverviewTab({profile,attendance,finance,memoryVerse,hideMoney,onToggleM
 }
 
 function EventsTab({events,onEventDetailsClick,c,f,isMobile,labels}) {
-  return <PortalEventCalendar events={events} onEventClick={onEventDetailsClick} c={c} f={f} isMobile={isMobile} labels={labels}/>;
+  const openAssignment = event => onEventDetailsClick(events.find(({ id }) => Number(id) === Number(event.id)) || event);
+  return <>
+    <MyEventAssignments portal onEventClick={openAssignment} hideWhenEmpty />
+    <PortalEventCalendar events={events} onEventClick={onEventDetailsClick} c={c} f={f} isMobile={isMobile} labels={labels}/>
+  </>;
 }
 
 function AttendanceTab({attendance,c,f,t,fmtDate,fmtTime,isMobile,language}) {
@@ -1080,7 +1085,7 @@ export default function MemberPortal() {
   const onEventDetailsClick = useCallback((evt)=>{ setEventModal(evt); },[]);
   const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila' }).format(new Date());
   const nextGathering = (Array.isArray(events) ? events : [])
-    .filter(event => String(event.start_date || event.event_date || '').slice(0, 10) >= today)
+    .filter(event => event.timing ? ['upcoming', 'current'].includes(event.timing) : String(event.end_date || event.start_date || event.event_date || '').slice(0, 10) >= today)
     .sort((a, b) => String(a.start_date || a.event_date).localeCompare(String(b.start_date || b.event_date)))[0];
 
   const handleLogout = async () => { await logout(); navigate('/login'); };
@@ -1185,6 +1190,9 @@ export default function MemberPortal() {
         padding:isMobile?'10px 10px':'18px 20px',
         paddingBottom:isMobile?`calc(70px + env(safe-area-inset-bottom,0px))`:'24px',
       }}>
+        {['Leader', 'Cell Group Leader', 'Group Leader', 'Ministry Leader'].includes(user?.roleName) && (
+          <a href="/dashboard" className="mcc-btn-secondary" style={{ marginBottom: 12 }}>Go to leader workspace</a>
+        )}
         {tab===0 ? <section className="member-welcome" style={{background:c.surface,color:c.t1}} aria-label="Personal church workspace">
           <div>
             <h2>{t.welcome}, {profile?.first_name||user?.email?.split('@')[0]||'Friend'}</h2>
@@ -1194,9 +1202,12 @@ export default function MemberPortal() {
         </section> : <section className="member-tab-intro" style={{color:c.t1}}>
           {!isMobile && <span style={{display:'grid',placeItems:'center',width:44,height:44,borderRadius:12,background:c.accentL,color:c.accentT,flexShrink:0}}><MonoIcon name={TAB_ICON_NAMES[tab]} size={20}/></span>}
           <h2>{t.tabs[tab]}</h2>
-          {(tab === 1 || tab === 5) && <label className="member-calendar-controls">Text size <select value={calendarSize} onChange={changeCalendarSize}>
-            <option value="standard">Standard</option><option value="large">Large</option>
-          </select></label>}
+          {(tab === 1 || tab === 5) && <div className="member-calendar-controls">
+            <label htmlFor="member-calendar-text-size">Text size</label>
+            <select id="member-calendar-text-size" value={calendarSize} onChange={changeCalendarSize} style={{ background: c.surface, color: c.t1, borderColor: c.border }}>
+              <option value="standard">Standard</option><option value="large">Large</option>
+            </select>
+          </div>}
         </section>}
         {loading ? <LoadSkeleton/> : (
           <>

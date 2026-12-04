@@ -2,12 +2,13 @@
 
 const { Op } = require("sequelize");
 const sequelize = require("../config/db");
-const { Member, MemberStatusHistory, CellGroup, MinistryGroup, EmergencyContact, User, Role,
+const { Member, MemberStatusHistory, CellGroup, MinistryGroup, EmergencyContact, User, Role, AuditLog,
   MinistryMembership, RefreshToken, PasswordResetToken, UserSession } = require("../models");
 const cache    = require("../helpers/cache.helper");
 const auditLog = require("../helpers/auditLog.helper");
 const logger   = require("../helpers/logger");
 const AppError = require("../helpers/AppError");
+const { claimMemberLink } = require("../helpers/resolveAccountMember");
 const {
   applyMemberScope,
   ensureMemberInScope,
@@ -384,7 +385,7 @@ exports.updateMember = async (id, data, updatedBy, user = {}) => {
   const {
     first_name, last_name, email, phone, birthdate, spiritual_birthday, join_date,
     address, gender, status, cell_group_id, group_id, referred_by,
-    profile_photo_url, barcode,
+    profile_photo_url, barcode, status_reason,
   } = data;
 
   if (email && email !== member.email) {
@@ -407,10 +408,16 @@ exports.updateMember = async (id, data, updatedBy, user = {}) => {
     if (!group) throw AppError.notFound("RECORD_NOT_FOUND", "Group not found");
   }
 
-  const statusChanged = status !== undefined && status !== member.status;
-  const oldStatus = member.status;
   await sequelize.transaction(async (transaction) => {
-    await member.update({
+    const current = await Member.findOne({ where: { id }, transaction, lock: transaction.LOCK.UPDATE });
+    if (!current) throw AppError.notFound("RECORD_NOT_FOUND", "Member not found");
+    const oldStatus = current.status;
+    const statusChanged = status !== undefined && status !== oldStatus;
+    const reason = String(status_reason || "").trim();
+    if (statusChanged && (reason.length < 3 || reason.length > 500)) {
+      throw AppError.badRequest("STATUS_REASON_REQUIRED", "Enter a reason for the member status change.");
+    }
+    await current.update({
     ...(first_name          && { first_name }),
     ...(last_name           && { last_name }),
     ...(email               !== undefined && { email }),
@@ -433,7 +440,7 @@ exports.updateMember = async (id, data, updatedBy, user = {}) => {
         old_status: oldStatus,
         new_status: status,
         changed_by: updatedBy,
-        reason: "Member status changed through the member record form.",
+        reason,
       }, { transaction });
     }
     await auditLog.log({ userId: updatedBy, action: "UPDATE_MEMBER", targetTable: "members", targetId: id }, { transaction });
@@ -747,20 +754,14 @@ exports.updateMemberProfilePhoto = async (id, filePath, updatedBy, user = {}) =>
   return await exports.getMemberById(id, user);
 };
 
-  // ── Link Member to User Account ───────────────────────────────
-  exports.linkMemberAccount = async (memberId, { email, password }, adminId) => {
-    const member = await Member.findByPk(memberId);
-    if (!member) throw AppError.notFound("RECORD_NOT_FOUND", "Member not found");
-
-    const existingUser = await User.findOne({ where: { member_id: memberId } });
-    if (existingUser) throw AppError.conflict("DUPLICATE", "Member already has a linked account");
-
-    const emailExists = await User.findOne({ where: { email } });
+exports.linkMemberAccount = async (memberId, { email, password }, adminId) => {
+  const bcrypt = require("bcrypt");
+  const hashedPassword = await bcrypt.hash(password, parseInt(process.env.BCRYPT_ROUNDS) || 10);
+  return sequelize.transaction(async (transaction) => {
+    const emailExists = await User.findOne({ where: { email }, transaction, lock: transaction.LOCK.UPDATE });
     if (emailExists) throw AppError.conflict("DUPLICATE", "Email already in use");
-
-    const bcrypt = require("bcrypt");
-    const hashedPassword = await bcrypt.hash(password, parseInt(process.env.BCRYPT_ROUNDS) || 10);
-    const memberRole = await Role.findOne({ where: { role_name: "Member" } });
+    await claimMemberLink(memberId, transaction);
+    const memberRole = await Role.findOne({ where: { role_name: "Member" }, transaction });
     if (!memberRole) throw new AppError("INTERNAL", 500, "Member role not found — seed database first");
 
     const user = await User.create({
@@ -769,8 +770,9 @@ exports.updateMemberProfilePhoto = async (id, filePath, updatedBy, user = {}) =>
       role_id: memberRole.id,
       member_id: memberId,
       is_active: 1,
-    });
+    }, { transaction });
 
-    auditLog.log({ userId: adminId, action: "LINK_MEMBER_ACCOUNT", targetTable: "users", targetId: user.id });
+    await AuditLog.create({ user_id: adminId, action: "LINK_MEMBER_ACCOUNT", target_table: "users", target_id: user.id }, { transaction });
     return { message: "Account linked successfully", user_id: user.id };
-  };
+  });
+};

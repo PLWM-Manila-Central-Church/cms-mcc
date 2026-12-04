@@ -8,6 +8,7 @@ import MonoIcon from '../../components/common/MonoIcon';
 import IconActionButton from '../../components/common/IconActionButton';
 import { archiveRecordsWithResults } from '../../utils/bulkArchive';
 import { apiErrorMessage } from '../../utils/apiErrorMessage';
+import MemberActivationAdminDialog from '../../components/users/MemberActivationAdminDialog';
 
 const ROLE_COLORS = {
   'System Admin':      { bg: '#fef2f2', color: '#dc2626' },
@@ -61,6 +62,7 @@ export default function UsersPage() {
   const [loading, setLoading]         = useState(false);
   const [error, setError]             = useState('');
   const [actionLoading, setActionLoading] = useState(null);
+  const [showActivation, setShowActivation] = useState(false);
 
   // Delete confirm modal
   const [deleteTarget, setDeleteTarget] = useState(null);
@@ -160,12 +162,17 @@ export default function UsersPage() {
           <h1 className="workspace-page-title" style={styles.pageTitle}>Users</h1>
           <p style={styles.pageSubtitle}>{filtered.length} of {users.length} users</p>
         </div>
-        {hasPermission('users', 'create') && (
-          <button onClick={() => navigate('/users/new')} style={styles.addBtn}>
-            + Add User
-          </button>
-        )}
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+          {currentUser?.roleName === 'System Admin' && (
+            <button type="button" className="mcc-btn-secondary" onClick={() => setShowActivation(true)}>Member activation</button>
+          )}
+          {hasPermission('users', 'create') && (
+            <button onClick={() => navigate('/users/new')} style={styles.addBtn}>+ Add User</button>
+          )}
+        </div>
       </div>
+
+      {showActivation && <MemberActivationAdminDialog onClose={() => setShowActivation(false)} />}
 
       {error && <div style={styles.errorBox}>{error}</div>}
 

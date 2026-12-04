@@ -28,6 +28,7 @@ exports.updateMemberSchema = Joi.object({
   ...memberBody,
   first_name: Joi.string().max(100).optional(),
   last_name:  Joi.string().max(100).allow(null, "").optional(),
+  status_reason: Joi.string().trim().min(3).max(500).optional(),
 }).min(1);
 
 exports.createEmergencyContactSchema = Joi.object({

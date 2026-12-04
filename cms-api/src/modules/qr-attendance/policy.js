@@ -6,6 +6,7 @@ const { MemberQrCredential } = require("./models");
 const { parseQrPayload } = require("./qrPayload");
 const { assertMemberInActorScope } = require("./scope");
 const { getSessionWithParent } = require("./sessions.service");
+const { isEventPublished } = require("../../helpers/eventVisibility.helper");
 
 const assertSessionCaptureOpen = (session) => {
   const now = Date.now();
@@ -26,7 +27,7 @@ const assertParentAllowsCapture = (sessionInfo) => {
   if (targetType === "service" && status !== "published") {
     throw AppError.conflict("SERVICE_NOT_PUBLISHED", "This service is not open for check-in");
   }
-  if (targetType === "event" && !["upcoming", "ongoing", "published"].includes(status)) {
+  if (targetType === "event" && (!isEventPublished(target) || !["upcoming", "ongoing", "published"].includes(status))) {
     throw AppError.conflict("EVENT_NOT_OPEN", "This event is not open for check-in");
   }
 };
