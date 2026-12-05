@@ -1,6 +1,10 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
-import { describe, expect, test, vi } from 'vitest';
+import { beforeEach, describe, expect, test, vi } from 'vitest';
+import axiosInstance from '../../api/axiosInstance';
+import { downloadReportCsv } from '../../utils/reportCsv';
 import FinanceFundsAccountsPage from './FinanceFundsAccountsPage';
 import FinanceApprovalsPage from './FinanceApprovalsPage';
 import FinanceReportsLedgerPage from './FinanceReportsLedgerPage';
@@ -23,6 +27,22 @@ vi.mock('../../api/axiosInstance', () => ({
 }));
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ user: { roleName: 'Finance Team' }, hasPermission: () => true }) }));
 vi.mock('../../hooks/useIsMobile', () => ({ default: () => false }));
+vi.mock('../../utils/reportCsv', () => ({ downloadReportCsv: vi.fn() }));
+
+const defaultGet = axiosInstance.get.getMockImplementation();
+const dataResponse = (data) => ({ data: { data } });
+
+function renderReports() {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}>
+    <MemoryRouter initialEntries={['/finance/reports']}><FinanceReportsLedgerPage /></MemoryRouter>
+  </QueryClientProvider>);
+}
+
+beforeEach(() => {
+  axiosInstance.get.mockReset().mockImplementation(defaultGet);
+  downloadReportCsv.mockClear();
+});
 
 describe('Phase 3 Finance Upgrade Pages', () => {
   test('FinanceFundsAccountsPage renders funds and accounts balances', async () => {
@@ -39,9 +59,68 @@ describe('Phase 3 Finance Upgrade Pages', () => {
   });
 
   test('FinanceReportsLedgerPage renders consolidated statement and 5 report buttons', async () => {
-    render(<MemoryRouter initialEntries={['/finance/reports']}><FinanceReportsLedgerPage /></MemoryRouter>);
+    renderReports();
     await waitFor(() => expect(screen.getByText(/Consolidated Financial Statement/)).toBeInTheDocument());
     expect(screen.getByRole('button', { name: 'Expenses by Ministry' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Expenses by Event' })).toBeInTheDocument();
+  });
+
+  test('keeps expense rows and downloads tied to the selected report when requests overlap', async () => {
+    let finishMinistry;
+    const ministryResponse = new Promise((resolve) => { finishMinistry = resolve; });
+    axiosInstance.get.mockImplementation(async (url, config) => {
+      if (url === '/finance/ledger' && config?.params?.page) return dataResponse({ items: [] });
+      if (url !== '/finance/reports/expenses') return defaultGet(url);
+      switch (config.params.report_type) {
+        case 'detail':
+          return dataResponse({ grand_total: 1500, rows: [{ id: 44, amount: 1500, description: 'Speaker repair', category: { id: 3, category_name: 'Maintenance' } }] });
+        case 'by_ministry':
+          return ministryResponse;
+        case 'by_event':
+          return dataResponse({ grand_total: 750, rows: [{ event: 'Youth Fellowship', count: 1, total: 750 }] });
+        default:
+          return defaultGet(url);
+      }
+    });
+    renderReports();
+
+    userEvent.click(screen.getByRole('button', { name: 'Detailed Expense Transactions' }));
+    expect(await screen.findByText('Speaker repair')).toBeInTheDocument();
+    userEvent.click(screen.getByRole('button', { name: 'Expenses by Ministry' }));
+    expect(screen.getByText('Loading report…')).toBeInTheDocument();
+    expect(screen.queryByText('Speaker repair')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Download CSV' })).toBeDisabled();
+
+    userEvent.click(screen.getByRole('button', { name: 'Expenses by Event' }));
+    expect(await screen.findByText('Youth Fellowship')).toBeInTheDocument();
+    await act(async () => finishMinistry(dataResponse({ grand_total: 1500, rows: [{ ministry: 'Choir Team', count: 1, total: 1500 }] })));
+    expect(screen.getByText('Youth Fellowship')).toBeInTheDocument();
+    expect(screen.queryByText('Choir Team')).not.toBeInTheDocument();
+
+    userEvent.click(screen.getByRole('button', { name: 'Expenses by Ministry' }));
+    expect(await screen.findByText('Choir Team')).toBeInTheDocument();
+    const download = screen.getByRole('button', { name: 'Download CSV' });
+    await waitFor(() => expect(download).toBeEnabled());
+    userEvent.click(download);
+    await waitFor(() => expect(downloadReportCsv).toHaveBeenCalledWith(
+      expect.any(String), expect.any(String), expect.any(Array), expect.arrayContaining([{
+        title: 'Expenses by Ministry', columns: ['Ministry', 'Transactions', 'Amount (PHP)'],
+        records: [['Choir Team', 1, 1500], ['Total', '', 1500]],
+      }]), 'csv',
+    ));
+  });
+
+  test('keeps the statement and ledger available when the expense report fails', async () => {
+    axiosInstance.get.mockImplementation(async (url) => {
+      if (url === '/finance/reports/expenses') throw new Error('Expense endpoint unavailable');
+      return defaultGet(url);
+    });
+    renderReports();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('The expense report could not be loaded.');
+    expect(screen.getByText(/Consolidated Financial Statement/)).toBeInTheDocument();
+    expect(screen.getByText('Sunday Offering')).toBeInTheDocument();
+    expect(screen.queryByText('No paid expenses recorded in this period.')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Download CSV' })).toBeDisabled();
   });
 });

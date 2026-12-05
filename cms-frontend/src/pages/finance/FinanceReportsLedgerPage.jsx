@@ -1,68 +1,77 @@
 import { downloadReportCsv } from '../../utils/reportCsv';
 import { fetchAllPages } from '../../api/fetchAllPages';
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
 import axiosInstance from '../../api/axiosInstance';
 import useIsMobile from '../../hooks/useIsMobile';
 import FinanceNavigation from '../../components/finance/FinanceNavigation';
 import MonoIcon from '../../components/common/MonoIcon';
+import { apiErrorMessage } from '../../utils/apiErrorMessage';
 
 const php = (v) => `₱${Number(v || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
 const REPORT_TYPES = [
-  { id: 'monthly_category', label: 'Monthly Category Breakdown' },
+  { id: 'monthly_category', label: 'Monthly Category Breakdown', groupKey: 'category', column: 'Category' },
   { id: 'detail', label: 'Detailed Expense Transactions' },
-  { id: 'annual', label: 'Annual Expense Summary' },
-  { id: 'by_ministry', label: 'Expenses by Ministry' },
-  { id: 'by_event', label: 'Expenses by Event' },
+  { id: 'annual', label: 'Annual Expense Summary', groupKey: 'month', column: 'Month' },
+  { id: 'by_ministry', label: 'Expenses by Ministry', groupKey: 'ministry', column: 'Ministry' },
+  { id: 'by_event', label: 'Expenses by Event', groupKey: 'event', column: 'Event' },
 ];
+
+function useFinanceReport(path, params) {
+  return useQuery({
+    queryKey: [path, params],
+    queryFn: async ({ signal }) => {
+      const { data } = await axiosInstance.get(path, { params, signal });
+      return data?.data ?? null;
+    },
+  });
+}
+
+const groupLabel = (row, groupKey) => typeof row[groupKey] === 'string' && row[groupKey] ? row[groupKey] : '—';
 
 export default function FinanceReportsLedgerPage() {
   const isMobile = useIsMobile();
   const today = new Date().toISOString().slice(0, 10);
-  const [dateFrom, setDateFrom] = useState(`${today.slice(0, 7)}-01`);
-  const [dateTo, setDateTo] = useState(today);
-  const [reportType, setReportType] = useState('monthly_category');
-  const [ledgerType, setLedgerType] = useState('all');
-
-  const [statement, setStatement] = useState(null);
-  const [expReport, setExpReport] = useState(null);
-  const [ledger, setLedger] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [{ dateFrom, dateTo, reportType, ledgerType }, setFilters] = useState({
+    dateFrom: `${today.slice(0, 7)}-01`, dateTo: today, reportType: 'monthly_category', ledgerType: 'all',
+  });
   const [exporting, setExporting] = useState(false);
-  const [error, setError] = useState('');
+  const [exportError, setExportError] = useState('');
+  const range = { date_from: dateFrom, date_to: dateTo };
+  const expenseParams = { ...range, report_type: reportType, year: dateTo.slice(0, 4) };
+  const ledgerParams = { ...range, type: ledgerType };
+  const statementQuery = useFinanceReport('/finance/reports/statement', range);
+  const expenseQuery = useFinanceReport('/finance/reports/expenses', expenseParams);
+  const ledgerQuery = useFinanceReport('/finance/ledger', ledgerParams);
+  const queries = [statementQuery, expenseQuery, ledgerQuery];
+  const statement = statementQuery.data;
+  const expReport = expenseQuery.data;
+  const ledger = ledgerQuery.data;
+  const detail = reportType === 'detail';
+  const selectedReport = REPORT_TYPES.find(({ id }) => id === reportType);
+  const exportDisabled = exporting || !statement || !expReport || !Array.isArray(ledger)
+    || queries.some((query) => query.isFetching || query.isError);
 
-  const loadReports = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const [stRes, repRes, ledRes] = await Promise.all([
-        axiosInstance.get('/finance/reports/statement', { params: { date_from: dateFrom, date_to: dateTo } }),
-        axiosInstance.get('/finance/reports/expenses', { params: { report_type: reportType, date_from: dateFrom, date_to: dateTo, year: dateTo.slice(0, 4) } }),
-        axiosInstance.get('/finance/ledger', { params: { date_from: dateFrom, date_to: dateTo, type: ledgerType } }),
-      ]);
-      setStatement(stRes.data?.data || null);
-      setExpReport(repRes.data?.data || null);
-      setLedger(Array.isArray(ledRes.data?.data) ? ledRes.data.data : []);
-    } catch (err) {
-      setError(err.response?.data?.message || 'Unable to load financial reports.');
-    } finally {
-      setLoading(false);
-    }
-  }, [dateFrom, dateTo, reportType, ledgerType]);
+  const updateFilter = (key, value) => {
+    setFilters((current) => ({ ...current, [key]: value }));
+    setExportError('');
+  };
 
-  useEffect(() => { loadReports(); }, [loadReports]);
+  const refreshReports = () => {
+    setExportError('');
+    queries.forEach((query) => query.refetch());
+  };
 
   const exportCsv = async (format = "csv") => {
-    if (!statement || !expReport || loading || error || exporting) return;
+    if (exportDisabled) return;
     setExporting(true);
+    setExportError('');
     try {
-      const range = { date_from: dateFrom, date_to: dateTo };
-      const expenseParams = { ...range, report_type: reportType, year: dateTo.slice(0, 4) };
       const [entries, expenses] = await Promise.all([
-        fetchAllPages('/finance/ledger', 'items', { ...range, type: ledgerType }),
-        reportType === 'detail' ? fetchAllPages('/finance/reports/expenses', 'rows', expenseParams) : expReport.rows,
+        fetchAllPages('/finance/ledger', 'items', ledgerParams),
+        detail ? fetchAllPages('/finance/reports/expenses', 'rows', expenseParams) : expReport.rows,
       ]);
-      const detail = reportType === 'detail';
       await downloadReportCsv(`plwm-mcc-finance-${dateFrom}-to-${dateTo}.csv`, 'Financial Statements, Expense Reports & Ledger',
         [['Report period', `${statement.from || dateFrom} to ${statement.to || dateTo}`], ['Currency', 'PHP'],
           ['Ledger type', ledgerType], ['Expense report period', expReport.year || `${expReport.from || dateFrom} to ${expReport.to || dateTo}`]], [
@@ -71,17 +80,17 @@ export default function FinanceReportsLedgerPage() {
             ['Paid expenses', statement.total_expenses], ['Ending balance', statement.ending_balance],
             ['Internal transfers excluded', statement.internal_transfers_excluded],
           ].map(([metric, value]) => [metric, Number(value ?? 0)]) },
-          { title: REPORT_TYPES.find((item) => item.id === reportType).label,
-            columns: detail ? ['Date', 'Reference', 'Payee', 'Description', 'Category', 'Amount (PHP)'] : ['Group', 'Transactions', 'Amount (PHP)'],
+          { title: selectedReport.label,
+            columns: detail ? ['Date', 'Reference', 'Payee', 'Description', 'Category', 'Amount (PHP)'] : [selectedReport.column, 'Transactions', 'Amount (PHP)'],
             records: [...expenses.map((row) => detail
               ? [row.date, row.transaction_number || `EXP-${row.id}`, row.payee, row.description, row.category?.category_name, Number(row.amount)]
-              : [row.category || row.month || row.ministry || row.event, row.count, Number(row.total)]),
+              : [groupLabel(row, selectedReport.groupKey), row.count, Number(row.total)]),
             detail ? ['', '', '', '', 'Total', Number(expReport.grand_total)] : ['Total', '', Number(expReport.grand_total)]] },
           { title: 'Ledger', columns: ['Date', 'Type', 'Reference', 'Category', 'Description', 'Status', 'Amount (PHP)'],
             records: entries.map((row) => [row.date, row.entry_type, row.transaction_number, row.category, row.description, row.status, Number(row.amount)]) },
         ], format);
     } catch (failure) {
-      setError(failure.response?.data?.message || failure.message || 'The financial reports could not be exported.');
+      setExportError(apiErrorMessage(failure, failure.message || 'The financial reports could not be exported.'));
     } finally { setExporting(false); }
   };
 
@@ -95,13 +104,13 @@ export default function FinanceReportsLedgerPage() {
           </p>
         </div>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        <button type="button" onClick={() => exportCsv('xlsx')} disabled={!statement || !expReport || loading || !!error || exporting} style={S.ghostBtn}>
+        <button type="button" onClick={() => exportCsv('xlsx')} disabled={exportDisabled} style={S.ghostBtn}>
           {exporting ? 'Preparing report...' : 'Download Excel'}
         </button>
-          <button type="button" onClick={() => exportCsv('csv')} disabled={!statement || !expReport || loading || !!error || exporting} style={S.ghostBtn}>
+          <button type="button" onClick={() => exportCsv('csv')} disabled={exportDisabled} style={S.ghostBtn}>
           {exporting ? 'Preparing CSV...' : 'Download CSV'}
         </button>
-        <button type="button" onClick={() => window.print()} style={S.primaryBtn}>
+        <button type="button" onClick={() => window.print()} disabled={exportDisabled} style={S.primaryBtn}>
           <MonoIcon name="printer" size={15} /> Print / PDF
         </button>
         </div>
@@ -112,19 +121,23 @@ export default function FinanceReportsLedgerPage() {
       <div style={S.filterBar}>
         <label style={S.field}>
           <span style={S.label}>From</span>
-          <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} style={S.input} />
+          <input type="date" value={dateFrom} onChange={(e) => updateFilter('dateFrom', e.target.value)} style={S.input} />
         </label>
         <label style={S.field}>
           <span style={S.label}>To</span>
-          <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} style={S.input} />
+          <input type="date" value={dateTo} onChange={(e) => updateFilter('dateTo', e.target.value)} style={S.input} />
         </label>
-        <button type="button" onClick={loadReports} style={S.ghostBtn}>Refresh</button>
+        <button type="button" onClick={refreshReports} style={S.ghostBtn}>Refresh</button>
       </div>
 
-      {error && <div style={S.errorBox} role="alert">{error}</div>}
+      {exportError && <div style={S.errorBox} role="alert">{exportError}</div>}
 
       {/* Consolidated Statement */}
-      {statement && (
+      {statementQuery.isPending ? (
+        <div style={S.card} role="status">Loading the financial statement…</div>
+      ) : statementQuery.isError || !statement ? (
+        <div style={S.errorBox} role="alert">{apiErrorMessage(statementQuery.error, 'The financial statement could not be loaded.')}</div>
+      ) : (
         <section style={S.card}>
           <div style={S.cardHead}>
             <h2 style={S.cardTitle}>Consolidated Financial Statement ({statement.from} to {statement.to})</h2>
@@ -153,7 +166,8 @@ export default function FinanceReportsLedgerPage() {
               <button
                 key={rt.id}
                 type="button"
-                onClick={() => setReportType(rt.id)}
+                aria-pressed={reportType === rt.id}
+                onClick={() => updateFilter('reportType', rt.id)}
                 style={{ ...S.filterBtn, ...(reportType === rt.id ? S.filterBtnActive : {}) }}
               >
                 {rt.label}
@@ -165,7 +179,7 @@ export default function FinanceReportsLedgerPage() {
         <div style={S.tableWrap}>
           <table style={S.table}>
             <thead>
-              {reportType === 'detail' ? (
+              {detail ? (
                 <tr>
                   <th style={S.th}>Date</th>
                   <th style={S.th}>Ref #</th>
@@ -175,18 +189,20 @@ export default function FinanceReportsLedgerPage() {
                 </tr>
               ) : (
                 <tr>
-                  <th style={S.th}>{reportType === 'annual' ? 'Month' : reportType === 'by_ministry' ? 'Ministry' : reportType === 'by_event' ? 'Event' : 'Category'}</th>
+                  <th style={S.th}>{selectedReport.column}</th>
                   <th style={S.th}>Transactions</th>
                   <th style={{ ...S.th, textAlign: 'right' }}>Total Paid</th>
                 </tr>
               )}
             </thead>
             <tbody>
-              {loading ? (
-                <tr><td colSpan={5} style={S.emptyCell}>Loading report…</td></tr>
+              {expenseQuery.isPending ? (
+                <tr><td colSpan={detail ? 5 : 3} style={S.emptyCell}>Loading report…</td></tr>
+              ) : expenseQuery.isError || !expReport ? (
+                <tr><td colSpan={detail ? 5 : 3} style={S.emptyCell}><span role="alert">{apiErrorMessage(expenseQuery.error, 'The expense report could not be loaded.')}</span></td></tr>
               ) : !(expReport?.rows?.length) ? (
-                <tr><td colSpan={5} style={S.emptyCell}>No paid expenses recorded in this period.</td></tr>
-              ) : reportType === 'detail' ? (
+                <tr><td colSpan={detail ? 5 : 3} style={S.emptyCell}>No paid expenses recorded in this period.</td></tr>
+              ) : detail ? (
                 expReport.rows.map((r, idx) => (
                   <tr key={r.id ?? idx} style={S.tr}>
                     <td style={S.td}>{r.date}</td>
@@ -199,17 +215,17 @@ export default function FinanceReportsLedgerPage() {
               ) : (
                 expReport.rows.map((r, idx) => (
                   <tr key={idx} style={S.tr}>
-                    <td style={S.td}><strong>{r.category || r.month || r.ministry || r.event}</strong></td>
+                    <td style={S.td}><strong>{groupLabel(r, selectedReport.groupKey)}</strong></td>
                     <td style={S.td}>{r.count}</td>
                     <td style={{ ...S.td, textAlign: 'right', fontWeight: 700 }}>{php(r.total)}</td>
                   </tr>
                 ))
               )}
             </tbody>
-            {expReport && (
+            {expReport && !expenseQuery.isError && (
               <tfoot>
                 <tr>
-                  <td colSpan={reportType === 'detail' ? 4 : 2} style={{ ...S.td, fontWeight: 700 }}>Grand Total</td>
+                  <td colSpan={detail ? 4 : 2} style={{ ...S.td, fontWeight: 700 }}>Grand Total</td>
                   <td style={{ ...S.td, textAlign: 'right', fontWeight: 700, color: '#003d70' }}>{php(expReport.grand_total)}</td>
                 </tr>
               </tfoot>
@@ -227,7 +243,8 @@ export default function FinanceReportsLedgerPage() {
               <button
                 key={t}
                 type="button"
-                onClick={() => setLedgerType(t)}
+                aria-pressed={ledgerType === t}
+                onClick={() => updateFilter('ledgerType', t)}
                 style={{ ...S.filterBtn, ...(ledgerType === t ? S.filterBtnActive : {}) }}
               >
                 {t.charAt(0).toUpperCase() + t.slice(1)}
@@ -249,7 +266,11 @@ export default function FinanceReportsLedgerPage() {
               </tr>
             </thead>
             <tbody>
-              {ledger.length === 0 ? (
+              {ledgerQuery.isPending ? (
+                <tr><td colSpan={7} style={S.emptyCell}>Loading ledger…</td></tr>
+              ) : ledgerQuery.isError || !Array.isArray(ledger) ? (
+                <tr><td colSpan={7} style={S.emptyCell}><span role="alert">{apiErrorMessage(ledgerQuery.error, 'The ledger could not be loaded.')}</span></td></tr>
+              ) : ledger.length === 0 ? (
                 <tr><td colSpan={7} style={S.emptyCell}>No ledger entries in this period.</td></tr>
               ) : ledger.map((item) => (
                 <tr key={`${item.entry_type}-${item.id}`} style={S.tr}>
