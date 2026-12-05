@@ -30,7 +30,7 @@ beforeEach(() => {
   });
 });
 
-test.each([390, 1280])('keeps navigation focused when portal data finishes loading at %i px', async (width) => {
+test.each([390, 1280])('keeps navigation focused and waits for the saved profile at %i px', async (width) => {
   Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
   const defaultGet = state.get.getMockImplementation();
   let finishProfile;
@@ -38,12 +38,18 @@ test.each([390, 1280])('keeps navigation focused when portal data finishes loadi
   state.get.mockImplementation(path => path === '/member-portal/profile' ? pendingProfile : defaultGet(path));
 
   render(<MemoryRouter initialEntries={['/portal']}><MemberPortal /></MemoryRouter>);
+  const editProfile = screen.getByRole('button', { name: 'Edit Profile', exact: true });
+  expect(editProfile).toBeDisabled();
   const attendanceTab = screen.getByRole('button', { name: 'Attendance', exact: true });
   attendanceTab.focus();
   finishProfile(await defaultGet('/member-portal/profile'));
 
   expect(await screen.findByRole('grid')).toBeInTheDocument();
   expect(attendanceTab).toHaveFocus();
+  expect(editProfile).toBeEnabled();
+  fireEvent.click(editProfile);
+  expect(await screen.findByRole('textbox', { name: 'First Name', exact: true })).toHaveValue('Sample');
+  expect(screen.getByRole('textbox', { name: 'Last Name', exact: true })).toHaveValue('Member');
 });
 
 test('Member event details is named, keyboard dismissible and returns focus', async () => {

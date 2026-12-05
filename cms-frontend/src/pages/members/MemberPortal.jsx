@@ -962,10 +962,12 @@ export default function MemberPortal() {
     if (params.get('tab') === 'bible' || params.get('tab') === 'reading') setTab(5);
   }, [location.search]);
 
+  const canEditProfile = !loading && Boolean(profile);
   const startEdit = useCallback(()=>{
-    setEditForm({ first_name:profile?.first_name||'', last_name:profile?.last_name||'', phone:profile?.phone||'', email:profile?.email||'', birthdate:profile?.birthdate||'', spiritual_birthday:profile?.spiritual_birthday||'', address:profile?.address||'' });
+    if (!canEditProfile) return;
+    setEditForm({ first_name:profile.first_name||'', last_name:profile.last_name||'', phone:profile.phone||'', email:profile.email||'', birthdate:profile.birthdate||'', spiritual_birthday:profile.spiritual_birthday||'', address:profile.address||'' });
     setEE(''); setEditing(true);
-  },[profile]);
+  },[canEditProfile, profile]);
 
   const saveEdit = useCallback(async ()=>{
     setES(true); setEE('');
@@ -1102,7 +1104,7 @@ export default function MemberPortal() {
       </div>
       <div style={{display:'flex',alignItems:'center',gap:isMobile?8:10}}>
         {/* Avatar + name */}
-        <button type="button" aria-label={t.editProfile} style={{display:'flex',alignItems:'center',gap:isMobile?6:9,background:'rgba(255,255,255,0.12)',borderRadius:24,padding:isMobile?'3px 10px 3px 3px':'4px 14px 4px 4px',border:'1px solid rgba(255,255,255,0.2)',cursor:'pointer',fontFamily:'inherit'}} onClick={()=>{setTab(0);startEdit();}}>
+        <button type="button" aria-label={t.editProfile} disabled={!canEditProfile} style={{display:'flex',alignItems:'center',gap:isMobile?6:9,background:'rgba(255,255,255,0.12)',borderRadius:24,padding:isMobile?'3px 10px 3px 3px':'4px 14px 4px 4px',border:'1px solid rgba(255,255,255,0.2)',cursor:canEditProfile?'pointer':'default',fontFamily:'inherit'}} onClick={()=>{setTab(0);startEdit();}}>
           <MemberAvatar src={avatarUrl} style={{width:isMobile?26:28,height:isMobile?26:28,borderRadius:'50%',objectFit:'cover'}} fallback={<div style={{width:isMobile?26:28,height:isMobile?26:28,borderRadius:'50%',background:'rgba(255,255,255,0.25)',display:'flex',alignItems:'center',justifyContent:'center',fontSize:isMobile?9:10,fontWeight:800,color:'#fff'}}>{initials}</div>} />
           <span style={{color:'rgba(255,255,255,0.9)',fontSize:f.sm,fontWeight:600}}>{profile?.first_name||'—'}</span>
         </button>
