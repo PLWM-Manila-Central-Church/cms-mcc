@@ -1,5 +1,5 @@
 import ResponsiveTable from '../../components/common/ResponsiveTable';
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useReducer } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import axiosInstance from '../../api/axiosInstance';
 import { useAuth } from '../../context/AuthContext';
@@ -88,15 +88,11 @@ export default function InventoryPage() {
   const [itemFormErr, setItemFormErr]   = useState('');
 
   // ── Requests state ────────────────────────────────────────
-  const [requests, setRequests]       = useState([]);
-  // eslint-disable-next-line no-unused-vars
-  const [_totalReqs, setTotalReqs]     = useState(0);
+  const [requestList, setRequestList] = useState(null);
+  const [requestRevision, reloadRequests] = useReducer((revision) => revision + 1, 0);
   const [reqPage, setReqPage]         = useState(1);
-  const [reqPages, setReqPages]       = useState(1);
   const [reqFilter, setReqFilter]     = useState('');
-  const [loadingReqs, setLoadingReqs] = useState(false);
   const [reqError, setReqError]       = useState('');
-  const [myRequests, setMyRequests]   = useState([]);
 
   // ── Inventory reports ─────────────────────────────────────
   const [report, setReport] = useState(null);
@@ -141,6 +137,13 @@ export default function InventoryPage() {
   };
 
   const limit = 15;
+  const requestParams = new URLSearchParams({ page: reqPage, limit });
+  if (reqFilter) requestParams.set('status', reqFilter);
+  const requestsUrl = canManage ? `/inventory/requests/all?${requestParams}` : '/inventory/requests/mine';
+  const currentRequestList = requestList?.url === requestsUrl && requestList.revision === requestRevision
+    ? requestList : null;
+  const loadingReqs = !currentRequestList;
+  const reqPages = currentRequestList?.pages ?? 1;
 
   const fetchCategories = useCallback(async () => {
     try {
@@ -172,23 +175,6 @@ export default function InventoryPage() {
     } catch { setItemError('Failed to load items.'); }
     finally { setLoadingItems(false); }
   }, [itemPage, filterCat, filterStatus, itemSearch, scopedRequestOnly]);
-
-  const fetchRequests = useCallback(async () => {
-    setLoadingReqs(true); setReqError('');
-    try {
-      if (canManage) {
-        const params = new URLSearchParams({ page: reqPage, limit });
-        if (reqFilter) params.append('status', reqFilter);
-        const res = await axiosInstance.get(`/inventory/requests/all?${params}`);
-        const d   = res.data.data;
-        setRequests(d.requests); setTotalReqs(d.total); setReqPages(d.total_pages);
-      } else {
-        const res = await axiosInstance.get('/inventory/requests/mine');
-        setMyRequests(res.data.data.requests);
-      }
-    } catch { setReqError('Failed to load requests.'); }
-    finally { setLoadingReqs(false); }
-  }, [canManage, reqPage, reqFilter]);
 
   const fetchReport = useCallback(async () => {
     setLoadingReport(true); setReportError('');
@@ -310,7 +296,31 @@ export default function InventoryPage() {
     return () => { current = false; };
   }, [showReqForm]);
   useEffect(() => { if (tab === 'items') fetchItems(); }, [tab, fetchItems]);
-  useEffect(() => { if (tab === 'requests') fetchRequests(); }, [tab, fetchRequests]);
+  useEffect(() => {
+    if (tab !== 'requests') return;
+    const controller = new AbortController();
+    setReqError('');
+    const load = async () => {
+      try {
+        const { data } = await axiosInstance.get(requestsUrl, { signal: controller.signal });
+        if (controller.signal.aborted) return;
+        const pages = Math.max(1, Number(data.data.total_pages) || 1);
+        if (canManage && reqPage > pages) {
+          setReqPage(pages);
+          return;
+        }
+        setRequestList({ url: requestsUrl, revision: requestRevision, rows: data.data.requests, pages });
+      } catch (error) {
+        if (controller.signal.aborted) return;
+        setRequestList({
+          url: requestsUrl, revision: requestRevision,
+          error: apiErrorMessage(error, 'Failed to load requests.'),
+        });
+      }
+    };
+    load();
+    return () => controller.abort();
+  }, [tab, canManage, reqPage, requestsUrl, requestRevision]);
   useEffect(() => { if (tab === 'usage' && canViewUsage) fetchUsages(1); }, [tab, canViewUsage, fetchUsages]);
   useEffect(() => { if (tab === 'usage' && showUsageForm) fetchUsageItems(); }, [tab, showUsageForm, fetchUsageItems]);
   useEffect(() => { if (tab === 'reports' && canViewReports) fetchReport(); }, [tab, canViewReports, fetchReport]);
@@ -385,7 +395,8 @@ export default function InventoryPage() {
         setReviewDialog(null);
         setReviewNote('');
       }
-      await Promise.all([fetchRequests(), fetchItems()]);
+      reloadRequests();
+      await fetchItems();
     } catch (err) {
       const message = apiErrorMessage(err, 'Failed to review request.');
       if (status === 'rejected') setReviewError(message);
@@ -424,7 +435,8 @@ export default function InventoryPage() {
       const { data } = await axiosInstance.post('/inventory/requests/' + request.id + '/' + action, payload);
       if (requestId === String(request.id)) setFocusedRequest(data.data);
       setIssueDialog(null);
-      await Promise.all([fetchRequests(), fetchItems()]);
+      reloadRequests();
+      await fetchItems();
     } catch (error) {
       const message = apiErrorMessage(error, 'Could not update this request.');
       if (action === 'fulfill') setIssueError(message);
@@ -450,12 +462,12 @@ export default function InventoryPage() {
       clearRequestTarget();
       setReqForm(emptyRequest);
       setRequestKey(createInventoryRequestKey());
-      fetchRequests();
+      reloadRequests();
     } catch (err) { setReqFormErr(apiErrorMessage(err, 'Failed to submit request.')); }
     finally { setSavingReq(false); }
   };
 
-  const visibleRequests = focusedRequest ? [focusedRequest] : (canManage ? requests : myRequests);
+  const visibleRequests = focusedRequest ? [focusedRequest] : currentRequestList?.rows ?? [];
   const isLowStock = (item) => item.status === 'Low Stock' || item.status === 'Out of Stock';
   const getFormAvailability = () => {
     if (itemForm.status === 'Under Repair') return 'Under Repair';
@@ -724,7 +736,7 @@ export default function InventoryPage() {
           {canManage && (
             <div style={s.filterBar}>
               {['', 'pending', 'approved', 'rejected'].map(st => (
-                <button key={st} onClick={() => { setReqFilter(st); setReqPage(1); }}
+                <button type="button" key={st} aria-pressed={reqFilter === st} onClick={() => { setReqFilter(st); setReqPage(1); }}
                   style={{ ...s.filterChip, background: reqFilter === st ? '#005599' : '#f1f5f9', color: reqFilter === st ? 'var(--mcc-surface, #fff)' : '#475569' }}>
                   {st ? st.charAt(0).toUpperCase() + st.slice(1) : 'All'}
                 </button>
@@ -736,7 +748,7 @@ export default function InventoryPage() {
 
           {/* Requests table */}
           <div style={s.tableWrap}>
-            <div style={s.tableScroll}><ResponsiveTable style={s.table}>
+            <div style={s.tableScroll}><ResponsiveTable style={s.table} aria-busy={loadingReqs}>
               <thead>
                 <tr style={s.thead}>
                   <th style={s.th}>Item</th>
@@ -751,6 +763,8 @@ export default function InventoryPage() {
               <tbody>
                 {loadingReqs ? (
                   <tr><td colSpan={8} style={s.centerCell}>Loading...</td></tr>
+                ) : currentRequestList.error && !focusedRequest ? (
+                  <tr><td colSpan={8} style={s.centerCell}><span role="alert">{currentRequestList.error}</span></td></tr>
                 ) : visibleRequests.length === 0 ? (
                   <tr><td colSpan={8} style={s.centerCell}>No requests found.</td></tr>
                 ) : visibleRequests.map((r, i) => {
