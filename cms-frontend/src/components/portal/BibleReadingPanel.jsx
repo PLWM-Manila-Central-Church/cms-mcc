@@ -111,11 +111,6 @@ export default function BibleReadingPanel({ c, f, labels = {}, showToast, initia
     border: `1px solid ${c.border}`, background: c.surface, color: c.t2, cursor: 'pointer',
   };
   const dayFontSize = f.xs || 12;
-  const readingFontSize = Math.max(10, dayFontSize - 2);
-  const readingStyle = {
-    fontSize: readingFontSize, lineHeight: 1.2, width: '100%',
-    overflowWrap: 'anywhere', opacity: 0.85,
-  };
 
   return (
     <div style={{ display: 'grid', gap: 14 }}>
@@ -188,7 +183,7 @@ export default function BibleReadingPanel({ c, f, labels = {}, showToast, initia
                           onClick={() => setSelected(day.date)}
                           className="portal-bible-calendar-day"
                           style={{
-                            minWidth: 0, padding: '7px 8px', borderRadius: 8,
+                            minWidth: 0, borderRadius: 8,
                             display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: '0.12em',
                             cursor: 'pointer', fontFamily: 'inherit', fontSize: dayFontSize, lineHeight: 1.25, textAlign: 'left',
                             border: isActive ? `1.5px solid ${c.accent}` : `1px solid ${isToday ? c.accent : c.borderL}`,
@@ -201,9 +196,9 @@ export default function BibleReadingPanel({ c, f, labels = {}, showToast, initia
                           </span>
                           {!day.placeholder && (
                             <>
-                              <span className="portal-bible-reference" style={readingStyle}>{day.ot}</span>
-                              <span className="portal-bible-reference" style={readingStyle}>{day.nt}</span>
-                              <span className="portal-bible-reference" style={readingStyle}>{day.ps}</span>
+                              <span className="portal-bible-reference">{day.ot}</span>
+                              <span className="portal-bible-reference">{day.nt}</span>
+                              <span className="portal-bible-reference">{day.ps}</span>
                             </>
                           )}
                         </button>

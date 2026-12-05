@@ -252,7 +252,24 @@ try {
   await marked.waitFor();
   const persisted = await call(member, 'GET', readingUrl);
   assert.equal(persisted.count, reading.count + 1);
-  await member.getByLabel('Text size').selectOption('large');
+  const readingSize = member.getByLabel('Text size');
+  const readingCellSize = () => marked.evaluate((cell) => {
+    const reference = cell.querySelector('.portal-bible-reference');
+    return {
+      font: parseFloat(getComputedStyle(reference).fontSize),
+      height: cell.getBoundingClientRect().height,
+      fits: cell.scrollHeight <= cell.clientHeight + 1 && cell.scrollWidth <= cell.clientWidth + 1,
+    };
+  });
+  for (const width of [390, 681, 768, 1280, 1440]) {
+    await member.setViewportSize({ width, height: 900 });
+    await readingSize.selectOption('standard');
+    const standard = await readingCellSize();
+    await readingSize.selectOption('large');
+    const large = await readingCellSize();
+    assert.ok(large.font > standard.font, `Large reading references must grow at ${width}px.`);
+    assert.ok(large.height > standard.height && large.fits, `Large reading cells must grow and fit at ${width}px.`);
+  }
   await capture(member, 'member-bible-large', 390);
   await capture(member, 'member-bible', 768);
   const profile = await call(member, 'GET', '/member-portal/profile');
