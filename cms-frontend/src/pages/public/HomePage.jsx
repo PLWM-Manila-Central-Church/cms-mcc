@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import PublicLayout from './PublicLayout';
 import PublicIcon from './PublicIcon';
 import MonoIcon from '../../components/common/MonoIcon';
+import { CHURCHES, MISSION_BRANCHES } from '../../data/missionDirectory';
 
 const C = { navy: '#0B2447', navyMid: '#14305E', navySoft: '#1A3D72', blue: '#1565C0', gold: '#C9A84C', goldL: '#E8C96A', white: '#fff', off: '#F4F7FB', border: '#E2E8F0', text: '#0F1B33', sub: '#475569', muted: '#64748B', light: '#94A3B8', green: '#2E7D32', greenBg: '#E8F5E9' };
 
@@ -133,6 +134,8 @@ function HeroVideo({ videoId }) {
 export default function HomePage() {
   const heroVideo = useWebsiteContent('home.hero-video', '4v-66wXlQCE');
   const topics = useWebsiteContent('bible-seminar.topics', BIBLE_SEMINAR_TOPICS);
+  const churches = useWebsiteContent('branch-directory.churches', CHURCHES);
+  const branches = useWebsiteContent('branch-directory.mission-branches', MISSION_BRANCHES);
   const gatherings = useWebsiteContent('home.gatherings', defaultGatherings).map((entry, index) => ({
     ...entry, ...(gatheringStyles[index] || { icon: 'book', langColor: C.blue }),
   }));
@@ -453,7 +456,7 @@ export default function HomePage() {
                   Vision 26/800 · "Love One Another" · One Mind | Obedience | Sacrifice
                 </PublicCopy></p>
                 <div style={{ display: 'flex', gap: 16 }}>
-                  {[['108', 'PLWM Churches'], ['60', 'Mission Branches'], ['3', 'Major Islands']].map(([num, label]) => (
+                  {[[churches.length, 'PLWM Churches'], [branches.length, 'Mission Branches'], [3, 'Major Islands']].map(([num, label]) => (
                     <div key={label} style={{ flex: 1, background: '#fff', border: `1.5px solid ${C.border}`, borderRadius: 10, padding: 16, textAlign: 'center' }}>
                       <div style={{ fontFamily: "'Lora',serif", fontSize: '1.8rem', fontWeight: 900, color: C.blue }}>{num}</div>
                       <div style={{ fontSize: 11, color: C.muted, fontWeight: 600, textTransform: 'uppercase', letterSpacing: '0.5px', marginTop: 3 }}>{label}</div>
