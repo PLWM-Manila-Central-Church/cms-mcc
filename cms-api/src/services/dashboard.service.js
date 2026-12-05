@@ -233,7 +233,10 @@ const getRoleSummary = async ({
     }
     case "Ministry Leader": {
       const [membersInScope, pendingInvites, pendingRequests] = await Promise.all([
-        leadsMinistryId ? MinistryMembership.count({ where: { ministry_role_id: leadsMinistryId } }) : 0,
+        leadsMinistryId ? MinistryMembership.count({
+          where: { ministry_role_id: leadsMinistryId },
+          include: [{ model: Member, as: "member", attributes: [], required: true }],
+        }) : 0,
         leadsMinistryId ? MinistryEventInvite.count({ where: { ministry_role_id: leadsMinistryId, response_status: "pending" } }) : 0,
         userId ? InventoryRequest.count({ where: { requested_by: userId, status: "pending" } }) : 0,
       ]);

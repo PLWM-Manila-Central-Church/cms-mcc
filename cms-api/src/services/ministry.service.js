@@ -4,6 +4,7 @@ const auditLog     = require("../helpers/auditLog.helper");
 const logger       = require("../helpers/logger");
 const notifService = require("./notifications.service");
 const AppError     = require("../helpers/AppError");
+const memberNameSearch = require("../helpers/memberNameSearch.helper");
 const {
   MinistryRole,
   MinistryAssignment,
@@ -338,9 +339,8 @@ exports.searchMembersForRoster = async (search = "", ministryRoleId) => {
   if (search.trim()) {
     const like = `%${search.trim()}%`;
     where[Op.or] = [
-      { first_name: { [Op.like]: like } },
-      { last_name:  { [Op.like]: like } },
-      { email:      { [Op.like]: like } },
+      ...memberNameSearch(like),
+      { email: { [Op.like]: like } },
     ];
   }
   return await Member.findAll({

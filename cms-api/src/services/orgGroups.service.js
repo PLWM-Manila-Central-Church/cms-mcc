@@ -14,17 +14,23 @@ const {
   User,
 } = require("../models");
 
+const assignedMinistryId = (user) => {
+  if (user?.roleName !== "Ministry Leader") return null;
+  const id = Number(user.leadsMinistryId);
+  if (!id) throw AppError.forbidden("No ministry is assigned to this account.");
+  return id;
+};
+
 const assertGroupScope = (groupId, user) => {
-  if (user?.roleName === "Ministry Leader" && user?.leadsMinistryId && Number(user.leadsMinistryId) !== Number(groupId)) {
+  const ministryId = assignedMinistryId(user);
+  if (ministryId && ministryId !== Number(groupId)) {
     throw AppError.forbidden("This organizational group is outside your assigned scope.");
   }
 };
 
 exports.listGroups = async (user) => {
-  const where = {
-    is_deleted: 0,
-    ...(user?.roleName === "Ministry Leader" && user?.leadsMinistryId ? { id: Number(user.leadsMinistryId) } : {}),
-  };
+  const ministryId = assignedMinistryId(user);
+  const where = { is_deleted: 0, ...(ministryId && { id: ministryId }) };
 
   const [groups, memberCounts, positionCounts, openTaskCounts] = await Promise.all([
     MinistryRole.findAll({
@@ -36,8 +42,9 @@ exports.listGroups = async (user) => {
       order: [["name", "ASC"]],
     }),
     MinistryMembership.findAll({
-      attributes: ["ministry_role_id", [fn("COUNT", col("id")), "cnt"]],
-      group: ["ministry_role_id"],
+      attributes: ["ministry_role_id", [fn("COUNT", col("MinistryMembership.member_id")), "cnt"]],
+      include: [{ model: Member, as: "member", attributes: [], required: true }],
+      group: [col("MinistryMembership.ministry_role_id")],
       raw: true,
     }),
     GroupPosition.findAll({
@@ -91,8 +98,9 @@ exports.getGroupDetail = async (groupId, user) => {
     }).catch(() => []),
     MinistryMembership.findAll({
       where: { ministry_role_id: group.id },
-      include: [{ model: Member, attributes: ["id", "first_name", "last_name", "status", "phone"], required: false }],
-    }).catch(() => []),
+      include: [{ model: Member, as: "member", attributes: ["id", "first_name", "last_name", "status", "phone"], required: true }],
+      order: [[{ model: Member, as: "member" }, "last_name", "ASC"], [{ model: Member, as: "member" }, "first_name", "ASC"], ["member_id", "ASC"]],
+    }),
     GroupActivity.findAll({ where: { group_id: group.id, is_deleted: 0 }, order: [["activity_date", "DESC"]], limit: 50 }).catch(() => []),
     GroupTask.findAll({
       where: { group_id: group.id, is_deleted: 0 },
@@ -102,10 +110,11 @@ exports.getGroupDetail = async (groupId, user) => {
     }).catch(() => []),
   ]);
 
+  const rosterIds = new Set(memberships.map((membership) => Number(membership.member_id)));
   return {
     ...group.toJSON(),
     positions,
-    member_positions: memberPositions,
+    member_positions: memberPositions.filter((position) => rosterIds.has(Number(position.member_id))),
     roster: memberships,
     activities,
     tasks,
@@ -217,13 +226,13 @@ exports.createTask = async (groupId, payload, user) => {
   const title = String(payload.title || "").trim();
   if (!title) throw AppError.badRequest("VALIDATION_ERROR", "Task title is required.");
   if (payload.assigned_member_id) {
-    const memberId = Number(payload.assigned_member_id);
-    const [membership, position] = await Promise.all([
-      MinistryMembership.findOne({ where: { ministry_role_id: Number(groupId), member_id: memberId }, attributes: ["id"] }),
-      GroupMemberPosition.findOne({ where: { group_id: Number(groupId), member_id: memberId, is_deleted: 0, is_active: 1 }, attributes: ["id"] }),
-    ]);
-    if (!membership && !position) {
-      throw AppError.badRequest("MEMBER_NOT_IN_TEAM", "Choose someone who is already on this ministry roster.");
+    const membership = await MinistryMembership.findOne({
+      where: { ministry_role_id: Number(groupId), member_id: Number(payload.assigned_member_id) },
+      attributes: ["id"],
+      include: [{ model: Member, as: "member", attributes: [], where: { status: "Active" }, required: true }],
+    });
+    if (!membership) {
+      throw AppError.badRequest("MEMBER_NOT_IN_TEAM", "Choose an active member on this ministry roster.");
     }
   }
   const created = await GroupTask.create({

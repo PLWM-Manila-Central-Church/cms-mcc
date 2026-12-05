@@ -22,10 +22,15 @@ jest.mock("../src/services/notifications.service", () => ({
 const permissionCache = require("../src/helpers/permissionCache.helper");
 const ministryRoutes = require("../src/routes/ministry.routes");
 const inviteRoutes = require("../src/routes/ministry-invites.routes");
+const orgGroupRoutes = require("../src/routes/org-groups.routes");
 const ministryService = require("../src/services/ministry.service");
 const invitesService = require("../src/services/ministry-invites.service");
 const {
   Event,
+  GroupActivity,
+  GroupMemberPosition,
+  GroupPosition,
+  GroupTask,
   Member,
   MinistryEventInvite,
   MinistryMembership,
@@ -38,6 +43,7 @@ const createApp = () => {
   app.use(express.json());
   app.use("/api/ministry", ministryRoutes);
   app.use("/api/events", inviteRoutes);
+  app.use("/api/groups", orgGroupRoutes);
   app.use((error, req, res, next) => {
     res.status(error.status || 500).json({ message: error.message, code: error.code });
   });
@@ -131,13 +137,81 @@ describe("ministry roster candidate and membership boundaries", () => {
     jest.spyOn(MinistryMembership, "findAll").mockResolvedValue([]);
     jest.spyOn(Member, "findAll").mockResolvedValue(candidates);
 
-    await expect(ministryService.searchMembersForRoster("jamie", 7)).resolves.toBe(candidates);
+    await expect(ministryService.searchMembersForRoster("Jamie Example", 7)).resolves.toBe(candidates);
 
     expect(MinistryMembership.findAll).toHaveBeenCalledWith(expect.objectContaining({
       where: { ministry_role_id: 7 },
     }));
     expect(Member.findAll).toHaveBeenCalledWith(expect.objectContaining({
       where: expect.objectContaining({ is_deleted: 0, status: "Active" }),
+    }));
+    const { where } = Member.findAll.mock.calls[0][0];
+    const filter = Member.sequelize.getQueryInterface().queryGenerator.whereItemsQuery(where);
+    expect(filter).toContain("CONCAT_WS(' ', `first_name`, `last_name`) LIKE '%Jamie Example%'");
+  });
+});
+
+describe("Ministry workspace roster", () => {
+  test("loads current members through the named association and removes stale positions", async () => {
+    jest.spyOn(MinistryRole, "findOne").mockResolvedValue({ id: 7, toJSON: () => ({ id: 7, name: "Choir" }) });
+    jest.spyOn(GroupPosition, "findAll").mockResolvedValue([]);
+    jest.spyOn(GroupActivity, "findAll").mockResolvedValue([]);
+    jest.spyOn(GroupTask, "findAll").mockResolvedValue([]);
+    jest.spyOn(GroupMemberPosition, "findAll").mockResolvedValue([{ id: 5, member_id: 42 }, { id: 6, member_id: 44 }]);
+    const roster = [42, 43].map((memberId) => MinistryMembership.build({
+      ministry_role_id: 7,
+      member_id: memberId,
+      member: { id: memberId, first_name: "Roster", last_name: `Member ${memberId}`, status: "Active" },
+    }, { include: ["member"] }));
+    const query = jest.spyOn(MinistryMembership.sequelize, "query").mockResolvedValue(roster);
+
+    const response = await request(createApp()).get("/api/groups/7");
+
+    expect(response.status).toBe(200);
+    expect(response.body.data.roster.map(({ member }) => member.id)).toEqual([42, 43]);
+    expect(response.body.data.member_positions).toEqual([{ id: 5, member_id: 42 }]);
+    const [sql] = query.mock.calls[0];
+    expect(sql).toContain("INNER JOIN `members` AS `member`");
+    expect(sql).toContain("`member`.`is_deleted` = 0");
+  });
+
+  test("counts only roster links to current member profiles", async () => {
+    jest.spyOn(MinistryRole, "findAll").mockResolvedValue([{ toJSON: () => ({ id: 7, name: "Choir" }) }]);
+    jest.spyOn(GroupPosition, "findAll").mockResolvedValue([]);
+    jest.spyOn(GroupTask, "findAll").mockResolvedValue([]);
+    const query = jest.spyOn(MinistryMembership.sequelize, "query").mockResolvedValue([{ ministry_role_id: 7, cnt: 2 }]);
+
+    const response = await request(createApp()).get("/api/groups");
+
+    expect(response.status).toBe(200);
+    expect(response.body.data).toEqual([expect.objectContaining({ id: 7, member_count: 2 })]);
+    const [sql] = query.mock.calls[0];
+    expect(sql).toContain("COUNT(`MinistryMembership`.`member_id`)");
+    expect(sql).toContain("INNER JOIN `members` AS `member`");
+    expect(sql).toContain("`member`.`is_deleted` = 0");
+  });
+
+  test("denies both the list and another team's roster without the needed assignment", async () => {
+    expect((await request(createApp()).get("/api/groups/8")).status).toBe(403);
+    mockRequestUser = { ...assignedLeader(), leadsMinistryId: null };
+    expect((await request(createApp()).get("/api/groups")).status).toBe(403);
+  });
+
+  test("accepts an active roster member for tasks and rejects an expired membership", async () => {
+    const find = jest.spyOn(MinistryMembership, "findOne").mockResolvedValueOnce({ id: 1 }).mockResolvedValueOnce(null);
+    const create = jest.spyOn(GroupTask, "create").mockResolvedValue({ id: 2 });
+    const endpoint = "/api/groups/7/tasks";
+    const payload = { title: "Prepare rehearsal", assigned_member_id: 42 };
+
+    expect((await request(createApp()).post(endpoint).send(payload)).status).toBe(201);
+    const denied = await request(createApp()).post(endpoint).send(payload);
+
+    expect(denied.status).toBe(400);
+    expect(denied.body.code).toBe("MEMBER_NOT_IN_TEAM");
+    expect(create).toHaveBeenCalledTimes(1);
+    expect(find).toHaveBeenCalledWith(expect.objectContaining({
+      where: { ministry_role_id: 7, member_id: 42 },
+      include: [expect.objectContaining({ as: "member", where: { status: "Active" }, required: true })],
     }));
   });
 });

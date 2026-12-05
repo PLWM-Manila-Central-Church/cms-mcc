@@ -98,6 +98,19 @@ export default function OrgGroupsPage() {
     return [...new Map(rows.filter((member) => member?.id).map((member) => [Number(member.id), member])).values()];
   }, [detail]);
   const teamMemberIds = useMemo(() => teamMembers.map((member) => Number(member.id)), [teamMembers]);
+  const activeTeamMembers = useMemo(() => teamMembers.filter((member) => member.status === 'Active'), [teamMembers]);
+  const positionNamesByMember = useMemo(() => {
+    const names = new Map();
+    for (const row of detail?.member_positions || []) {
+      const id = Number(row.member_id || row.member?.id || row.Member?.id);
+      const name = row.position?.name;
+      if (!id || !name) continue;
+      const memberPositions = names.get(id) || new Set();
+      memberPositions.add(name);
+      names.set(id, memberPositions);
+    }
+    return names;
+  }, [detail]);
 
   const totals = useMemo(() => ({
     groups: groups.length,
@@ -320,7 +333,7 @@ export default function OrgGroupsPage() {
 
               <div style={S.tabRow} role="tablist">
                 {[
-                  { id: 'positions', label: `Roster & Positions (${(detail.member_positions?.length || detail.roster?.length || 0)})` },
+                  { id: 'positions', label: `Roster & Positions (${teamMembers.length})` },
                   { id: 'tasks', label: `Tasks (${detail.tasks?.length || 0})` },
                   { id: 'activities', label: `Activities (${detail.activities?.length || 0})` },
                 ].map((t) => (
@@ -425,26 +438,19 @@ export default function OrgGroupsPage() {
                         </tr>
                       </thead>
                       <tbody>
-                        {(detail.member_positions?.length > 0 ? detail.member_positions : detail.roster || []).length === 0 ? (
+                        {teamMembers.length === 0 ? (
                           <tr><td colSpan={4} style={S.emptyCell}>No volunteers assigned to this team yet.</td></tr>
                         ) : (
-                          (detail.member_positions?.length > 0 ? detail.member_positions : detail.roster).map((row) => {
-                            const mem = row.member || row.Member;
-                            return (
-                              <tr key={`${row.id}-${mem?.id}`} style={S.tr}>
-                                <td style={S.td}>
-                                  {mem ? (
-                                    <Link to={`/members/${mem.id}`} style={S.memberLink}>{displayMemberName(mem)}</Link>
-                                  ) : '—'}
-                                </td>
-                                <td style={S.td}>{row.position?.name || 'Team Member'}</td>
-                                <td style={S.td}>{mem?.phone || '—'}</td>
-                                <td style={S.td}>
-                                  <span style={S.pillActive}>{mem?.status || 'Active'}</span>
-                                </td>
-                              </tr>
-                            );
-                          })
+                          teamMembers.map((member) => (
+                            <tr key={member.id} style={S.tr}>
+                              <td style={S.td}>
+                                <Link to={`/members/${member.id}`} style={S.memberLink}>{displayMemberName(member)}</Link>
+                              </td>
+                              <td style={S.td}>{[...(positionNamesByMember.get(Number(member.id)) || [])].join(', ') || 'Team Member'}</td>
+                              <td style={S.td}>{member.phone || '—'}</td>
+                              <td style={S.td}><span style={S.pillActive}>{member.status}</span></td>
+                            </tr>
+                          ))
                         )}
                       </tbody>
                     </table>
@@ -465,15 +471,16 @@ export default function OrgGroupsPage() {
                           style={S.input}
                         />
                         <SearchableMemberPicker
-                          members={teamMembers}
+                          members={activeTeamMembers}
                           value={taskForm.assigned_member_id}
                           onChange={(assigned_member_id) => setTaskForm((current) => ({ ...current, assigned_member_id }))}
-                          placeholder={teamMembers.length ? 'Search team members…' : 'Unassigned'}
+                          placeholder={activeTeamMembers.length ? 'Search team members…' : 'Unassigned'}
                           ariaLabel="Assign task to a ministry team member"
                           style={{ flex: '1 1 220px' }}
                         />
                         <input
                           type="date"
+                          aria-label="Task due date"
                           value={taskForm.due_date}
                           onChange={(e) => setTaskForm({ ...taskForm, due_date: e.target.value })}
                           style={S.input}
