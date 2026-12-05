@@ -1091,7 +1091,7 @@ export default function MemberPortal() {
   const handleLogout = async () => { await logout(); navigate('/login'); };
 
   // ── Header ────────────────────────────────────────────────────
-  const Header = () => (
+  const header = (
     <header className="mcc-portal-header" style={{background:BRAND,padding:isMobile?'8px 12px':'8px max(20px, calc((100% - 1160px) / 2))',display:'flex',alignItems:'center',justifyContent:'space-between'}}>
       <div style={{display:'flex',alignItems:'center',gap:isMobile?10:14}}>
         <img src="/logo.jpg" alt="PLWM-MCC" style={{width:isMobile?32:38,height:isMobile?32:38,borderRadius:'50%',objectFit:'contain',flexShrink:0}} />
@@ -1120,7 +1120,7 @@ export default function MemberPortal() {
   );
 
   // ── Tab Bar — top on desktop, bottom on mobile ────────────────
-  const TopTabBar = () => (
+  const topTabBar = (
     <nav aria-label="Member navigation" style={{borderBottom:`1px solid ${c.border}`,background:c.surface,display:'flex',padding:'0 max(20px, calc((100% - 1160px) / 2))',overflowX:'auto'}}>
       {t.tabs.map((tb,i)=>(
         <button key={i} aria-pressed={tab===i} onClick={()=>setTab(i)} style={{padding:'10px 14px',fontSize:f.base,fontWeight:tab===i?700:500,color:tab===i?c.tabActive:c.t2,background:'none',border:'none',borderBottom:tab===i?`2.5px solid ${c.tabActive}`:'2.5px solid transparent',cursor:'pointer',fontFamily:'inherit',whiteSpace:'nowrap',transition:'color 0.15s'}}>
@@ -1130,7 +1130,7 @@ export default function MemberPortal() {
     </nav>
   );
 
-  const MobileBottomTabBar = () => (
+  const mobileBottomTabBar = (
     <nav className="member-bottom-nav" aria-label="Member navigation" style={{
       position:'fixed',bottom:0,left:0,right:0,
       minHeight:`calc(60px + env(safe-area-inset-bottom,0px))`,
@@ -1179,9 +1179,9 @@ export default function MemberPortal() {
 
       <a className="mcc-skip-link" href="#member-main">Skip to content</a>
       <div style={{position:'sticky',top:0,zIndex:200}}>
-        <Header/>
+        {header}
         {/* Keep header and navigation in one sticky stack as text grows. */}
-        {!isMobile&&<TopTabBar/>}
+        {!isMobile && topTabBar}
       </div>
 
       <main id="member-main" tabIndex={-1} style={{
@@ -1226,7 +1226,7 @@ export default function MemberPortal() {
       </main>
 
       {/* Mobile bottom tab bar */}
-      {isMobile&&<MobileBottomTabBar/>}
+      {isMobile && mobileBottomTabBar}
 
       {/* Service RSVP Modal */}
       {svcLoading&&(

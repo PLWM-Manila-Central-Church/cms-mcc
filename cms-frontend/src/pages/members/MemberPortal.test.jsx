@@ -29,6 +29,23 @@ beforeEach(() => {
     return { data: { data } };
   });
 });
+
+test.each([390, 1280])('keeps navigation focused when portal data finishes loading at %i px', async (width) => {
+  Object.defineProperty(window, 'innerWidth', { configurable: true, value: width });
+  const defaultGet = state.get.getMockImplementation();
+  let finishProfile;
+  const pendingProfile = new Promise(resolve => { finishProfile = resolve; });
+  state.get.mockImplementation(path => path === '/member-portal/profile' ? pendingProfile : defaultGet(path));
+
+  render(<MemoryRouter initialEntries={['/portal']}><MemberPortal /></MemoryRouter>);
+  const attendanceTab = screen.getByRole('button', { name: 'Attendance', exact: true });
+  attendanceTab.focus();
+  finishProfile(await defaultGet('/member-portal/profile'));
+
+  expect(await screen.findByRole('grid')).toBeInTheDocument();
+  expect(attendanceTab).toHaveFocus();
+});
+
 test('Member event details is named, keyboard dismissible and returns focus', async () => {
   render(<MemoryRouter initialEntries={['/portal?tab=events']}><MemberPortal /></MemoryRouter>);
   fireEvent.click(await screen.findByRole('gridcell', { name: new RegExp(DAY_LABEL) }));
