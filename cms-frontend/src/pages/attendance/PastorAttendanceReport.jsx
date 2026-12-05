@@ -126,7 +126,7 @@ export default function PastorAttendanceReport() {
   const queryString = searchParams.toString();
   const activeFilters = useMemo(() => parseFilters(queryString), [queryString]);
   const [draft, setDraft] = useState(activeFilters);
-  const [report, setReport] = useState(null);
+  const [reportResult, setReportResult] = useState(null);
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
   const [error, setError] = useState('');
@@ -142,6 +142,10 @@ export default function PastorAttendanceReport() {
   const [memberHistoryTotal, setMemberHistoryTotal] = useState(0);
   const [memberHistoryLoading, setMemberHistoryLoading] = useState(false);
   const [memberHistoryError, setMemberHistoryError] = useState('');
+  const report = reportResult?.data;
+  const hasUnappliedFilters = Object.keys(activeFilters).some((key) => key !== 'page' && draft[key] !== activeFilters[key]);
+  const exportDisabled = exporting || loading || hasUnappliedFilters
+    || reportResult?.filters !== activeFilters || !report?.sessions?.length;
 
   useEffect(() => setDraft(activeFilters), [activeFilters]);
 
@@ -212,7 +216,7 @@ export default function PastorAttendanceReport() {
     setError('');
     axiosInstance.get('/attendance/pastor-report', { params: makeReportQuery(activeFilters) })
       .then((response) => {
-        if (currentId === requestId.current) setReport(response.data.data);
+        if (currentId === requestId.current) setReportResult({ filters: activeFilters, data: response.data.data });
       })
       .catch((requestError) => {
         if (currentId === requestId.current) {
@@ -270,6 +274,7 @@ export default function PastorAttendanceReport() {
   };
 
   const exportCsv = async (format = "csv") => {
+    if (exportDisabled) return;
     setExporting(true);
     setError('');
     try {
@@ -316,7 +321,8 @@ export default function PastorAttendanceReport() {
           <h1 className="workspace-page-title" style={styles.title}>Pastor Attendance Report</h1>
           <p style={styles.subtitle}>Church-wide Service and Event attendance. Use the activity and session filters to drill into the records; this view is read-only.</p>
         </div>
-        <button type="button" style={styles.secondaryButton} disabled={exporting || !report?.sessions?.length} onClick={() => exportCsv('xlsx')}>Download Excel</button> <button type="button" style={styles.secondaryButton} disabled={exporting || !report?.sessions?.length} onClick={() => exportCsv('csv')}>
+        <button type="button" style={styles.secondaryButton} disabled={exportDisabled} onClick={() => exportCsv('xlsx')}>Download Excel</button>
+        <button type="button" style={styles.secondaryButton} disabled={exportDisabled} onClick={() => exportCsv('csv')}>
           {exporting ? 'Preparing CSV…' : 'Export filtered report'}
         </button>
       </header>
@@ -376,6 +382,7 @@ export default function PastorAttendanceReport() {
             <button type="submit" style={styles.button}>Apply filters</button>
           </div>
         </div>
+        {hasUnappliedFilters && <p role="status" style={styles.muted}>Apply filters before exporting.</p>}
         <p style={{ ...styles.muted, marginBottom: 0 }}>Dates use {report?.filters.time_zone || 'Asia/Manila'}. Unique people and session visits are shown separately; team dimensions are not added together.</p>
       </form>
 
