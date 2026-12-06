@@ -8,18 +8,11 @@ import IconActionButton from '../../components/common/IconActionButton';
 import CollectionToolbar from '../../components/common/CollectionToolbar';
 import CompactPagination from '../../components/common/CompactPagination';
 import ModalDialog from '../../components/common/ModalDialog';
-import { normalizeEventStatus } from '../../utils/eventStatus';
+import { getEventStatusMeta, getEventWorkflowStatus, isEventOpenForRegistration } from '../../utils/eventStatus';
 import { eventImageSrc } from '../../utils/eventImage';
 import { apiErrorMessage } from '../../utils/apiErrorMessage';
 import EventReservationFields from '../../components/events/EventReservationFields';
 import EventWorkspacePanel from '../../components/events/EventWorkspacePanel';
-
-const STATUS_META = {
-  Upcoming:  { bg: '#dcfce7', color: '#16a34a', label: 'Upcoming' },
-  Ongoing:   { bg: '#e8f4fd', color: '#0066b3', label: 'Ongoing' },
-  Completed: { bg: '#f1f5f9', color: '#475569', label: 'Completed' },
-  Cancelled: { bg: '#fef2f2', color: '#dc2626', label: 'Cancelled' },
-};
 
 export default function EventDetailPage() {
   const { id }   = useParams();
@@ -109,9 +102,7 @@ export default function EventDetailPage() {
   const regCount       = Number(event?.registration_count ?? event?.EventRegistrations?.length ?? 0);
   const isFull         = event?.capacity && regCount >= event.capacity;
   const deadlinePassed = event?.registration_deadline && new Date() > new Date(event.registration_deadline);
-  const eventStatus = normalizeEventStatus(event?.status);
-  const registrationOpen = ['Upcoming', 'Ongoing'].includes(eventStatus);
-  const canRegister    = registrationOpen && !deadlinePassed && !isFull;
+  const registrationOpen = isEventOpenForRegistration(event) && !deadlinePassed;
 
   const handleRegister = async () => {
     setRegLoading(true); setRegMessage(''); setRegError('');
@@ -242,8 +233,8 @@ export default function EventDetailPage() {
   if (error)   return <div style={s.errorBox}>{error}</div>;
   if (!event)  return null;
 
-  const status = normalizeEventStatus(event.status);
-  const meta = STATUS_META[status] || STATUS_META.Upcoming;
+  const status = getEventWorkflowStatus(event);
+  const meta = getEventStatusMeta(event);
   const registrations = event.EventRegistrations || [];
   const regSearchNorm = regSearch.trim().toLowerCase();
   const filteredRegistrations = registrations.filter((r) => {
@@ -276,7 +267,7 @@ export default function EventDetailPage() {
     .map((mem) => mem.id);
 
   const canManageEventReservation = canUpdateReservations
-    && ['Upcoming', 'Ongoing'].includes(eventStatus)
+    && ['Upcoming', 'Ongoing'].includes(status)
     && (Number(event.capacity) > 0 || Number(event.total_parking_slots) > 0);
   const hasRegistrationActions = canManageRegistrations || canManageEventReservation;
 
@@ -338,12 +329,12 @@ export default function EventDetailPage() {
               <span style={s.detailIcon}><MonoIcon name="clock" size={18} /></span>
               <div>
                 <div style={s.detailLabel}>Registration Deadline</div>
-                <div style={{ ...s.detailValue, color: deadlinePassed ? '#dc2626' : 'var(--mcc-ink, #0f172a)' }}>
+                <div style={{ ...s.detailValue, color: registrationOpen ? 'var(--mcc-ink, #0f172a)' : '#dc2626' }}>
                   {new Date(event.registration_deadline).toLocaleDateString('en-PH', {
                     year: 'numeric', month: 'short', day: 'numeric',
-                    hour: '2-digit', minute: '2-digit',
+                    hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Manila',
                   })}
-                  {deadlinePassed && ' (Closed)'}
+                  {!registrationOpen && ' (Closed)'}
                 </div>
               </div>
             </div>
@@ -368,9 +359,7 @@ export default function EventDetailPage() {
           )}
         </div>
 
-        {/* Member self-register / self-unregister
-            Only shown when the user has a member profile AND the correct permissions */}
-        {user?.memberId && registrationOpen && (
+        {user?.memberId && status !== 'Draft' && event.timing !== null && (
           <div style={{ marginTop: '20px' }}>
             {regMessage && <div style={s.successBox}>{regMessage}</div>}
             {regError   && <div style={s.errorBox}>{regError}</div>}
@@ -378,22 +367,22 @@ export default function EventDetailPage() {
             {isRegistered ? (
               <div style={s.regRow}>
                 <span style={s.regConfirmed}><MonoIcon name="check" size={14} /> You are registered for this event</span>
-                {canSelfUnregister && (
+                {registrationOpen && canSelfUnregister && (
                   <button onClick={handleRegister} disabled={regLoading} style={s.cancelRegBtn}>
                     {regLoading ? '...' : 'Cancel Registration'}
                   </button>
                 )}
               </div>
-            ) : canRegister && canSelfRegister ? (
+            ) : !registrationOpen ? (
+              <div style={s.closedBox}>Registration is closed.</div>
+            ) : isFull ? (
+              <div style={s.closedBox}>This event is full.</div>
+            ) : canSelfRegister ? (
               <button onClick={handleRegister} disabled={regLoading} style={s.registerBtn}>
                 {regLoading ? 'Registering...' : '+ Register for this Event'}
               </button>
-            ) : canRegister && !canSelfRegister ? (
-              <div style={s.closedBox}>Registration available — contact the office to register.</div>
             ) : (
-              <div style={s.closedBox}>
-                {isFull ? 'This event is full.' : deadlinePassed ? 'Registration is closed.' : ''}
-              </div>
+              <div style={s.closedBox}>Contact the office for registration.</div>
             )}
           </div>
         )}

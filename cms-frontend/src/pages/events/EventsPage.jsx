@@ -10,22 +10,13 @@ import CollectionToolbar from '../../components/common/CollectionToolbar';
 import CompactPagination from '../../components/common/CompactPagination';
 import ModalDialog from '../../components/common/ModalDialog';
 import { blockInvalidIntegerKeys, sanitizeWholeNumber } from '../../utils/inputConstraints';
-import { normalizeEventStatus } from '../../utils/eventStatus';
+import { getEventStatusMeta, getEventWorkflowStatus } from '../../utils/eventStatus';
 import { eventImageSrc } from '../../utils/eventImage';
 import { apiErrorMessage } from '../../utils/apiErrorMessage';
 import MyEventAssignments from '../../components/events/MyEventAssignments';
 
 const toManilaInput = (value) => value && Number.isFinite(+new Date(value))
   ? new Date(new Date(value).getTime() + 8 * 3600 * 1000).toISOString().slice(0, 16) : '';
-
-const STATUS_META = {
-  Draft: { bg: '#f1f5f9', color: '#475569', label: 'Private draft' },
-  Happening: { bg: '#e8f4fd', color: '#005599', label: 'Happening now' },
-  Upcoming:  { bg: '#dcfce7', color: '#15803d', label: 'Upcoming' },
-  Ongoing:   { bg: '#e8f4fd', color: '#005599', label: 'Ongoing' },
-  Completed: { bg: '#f1f5f9', color: '#475569', label: 'Completed' },
-  Cancelled: { bg: '#fef2f2', color: '#dc2626', label: 'Cancelled' },
-};
 
 const STATUS_FLOW = {
   Upcoming:  ['Ongoing', 'Completed', 'Cancelled'],
@@ -293,8 +284,8 @@ export default function EventsPage() {
   }, [events, groupByCategory]);
 
   const renderEventRow = (ev) => {
-    const status = ev.lifecycle_status === 'draft' ? 'Draft' : normalizeEventStatus(ev.status);
-    const meta = (ev.timing === 'current' ? STATUS_META.Happening : STATUS_META[status]) || STATUS_META.Upcoming;
+    const status = getEventWorkflowStatus(ev);
+    const meta = getEventStatusMeta(ev);
     const canEditRow = canUpdate && !isMember && !['Completed', 'Cancelled'].includes(status);
     const nextStatuses = (canUpdate && !isMember) ? (STATUS_FLOW[status] ?? []) : [];
     const regCount = Number(ev.registration_count ?? ev.EventRegistrations?.length ?? 0);
@@ -446,7 +437,7 @@ export default function EventsPage() {
             onChange: (val) => { setSort(val); setPage(1); },
             minWidth: 155,
             options: [
-              { value: 'upcoming_first', label: 'Active & Upcoming' },
+              { value: 'upcoming_first', label: 'Workflow status' },
               { value: 'date_desc', label: 'Newest first' },
               { value: 'date_asc', label: 'Oldest first' },
               { value: 'title_asc', label: 'Title A–Z' },
