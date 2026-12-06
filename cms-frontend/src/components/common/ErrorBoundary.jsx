@@ -41,6 +41,7 @@ export default class ErrorBoundary extends Component {
             width="48"
             height="48"
             viewBox="0 0 24 24"
+            aria-hidden="true"
             fill="none"
             stroke="#dc2626"
             strokeWidth="1.8"
@@ -51,31 +52,20 @@ export default class ErrorBoundary extends Component {
             <line x1="12" y1="8" x2="12" y2="12" />
             <line x1="12" y1="16" x2="12.01" y2="16" />
           </svg>
-          <h2 style={{ margin: '16px 0 8px', fontSize: 18, fontWeight: 700, color: '#0f172a' }}>
-            Something went wrong
-          </h2>
-          <p style={{ margin: '0 0 20px', fontSize: 14, color: '#64748b', maxWidth: 400, lineHeight: 1.5 }}>
-            An unexpected error occurred. Please try refreshing the page.
+          <h1 style={{ margin: '16px 0 8px', fontSize: 18, fontWeight: 700, color: 'var(--mcc-ink, #0f172a)' }}>
+            This page couldn’t load
+          </h1>
+          <p style={{ margin: '0 0 20px', fontSize: 14, color: 'var(--mcc-secondary, #52647a)', maxWidth: 400, lineHeight: 1.5 }}>
+            Reload this page to try again.
           </p>
-          <button
-            onClick={() => {
-              this.setState({ hasError: false, error: null });
-              window.location.href = '/';
-            }}
-            style={{
-              background: '#005599',
-              color: '#fff',
-              border: 'none',
-              borderRadius: 8,
-              padding: '10px 24px',
-              fontSize: 14,
-              fontWeight: 600,
-              cursor: 'pointer',
-              fontFamily: 'inherit',
-            }}
-          >
-            Go to Home
-          </button>
+          <div className="mcc-header-actions" style={{ justifyContent: 'center' }}>
+            <button type="button" className="mcc-btn-primary" onClick={() => window.location.reload()}>
+              Reload page
+            </button>
+            <a href="/" className="mcc-btn-secondary" style={{ textDecoration: 'none' }}>
+              Go to home
+            </a>
+          </div>
           {process.env.NODE_ENV === 'development' && this.state.error && (
             <pre
               style={{
