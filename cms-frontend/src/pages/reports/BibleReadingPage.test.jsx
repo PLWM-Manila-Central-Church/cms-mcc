@@ -3,11 +3,12 @@ import userEvent from '@testing-library/user-event';
 import { beforeEach, expect, test, vi } from 'vitest';
 import BibleReadingPage from './BibleReadingPage';
 
-const state = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), delete: vi.fn() }));
+const state = vi.hoisted(() => ({ get: vi.fn(), post: vi.fn(), delete: vi.fn(), download: vi.fn() }));
 vi.mock('../../api/axiosInstance', () => ({ default: { get: state.get, post: state.post, delete: state.delete } }));
+vi.mock('../../utils/reportCsv', () => ({ downloadReportCsv: state.download }));
 
 beforeEach(() => {
-  state.get.mockReset(); state.post.mockReset(); state.delete.mockReset();
+  state.get.mockReset(); state.post.mockReset(); state.delete.mockReset(); state.download.mockReset();
   state.get.mockImplementation(async (path) => {
     if (path === '/bible-reading/summary') return { data: { data: {
       month: '2026-03', target: 31, total: 2, finished: 1,
@@ -79,6 +80,55 @@ test('waits for the selected month’s progress and verses before enabling expor
   expect(screen.getByText('No verse assigned for this month yet.')).toBeInTheDocument();
   expect(csv).toBeEnabled();
   expect(excel).toBeEnabled();
+});
+
+test('exports every matching member in the selected order with filtered totals', async () => {
+  const month = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' }).slice(0, 7);
+  const params = { month, search: 'Reyes', group_id: '2', cell_group_id: '4' };
+  const members = Array.from({ length: 12 }, (_, index) => ({
+    member_id: index + 1,
+    name: `Reyes ${String(index + 1).padStart(2, '0')}`,
+    completed: index < 11 ? index + 1 : 31,
+    target: 31,
+    percent: index < 11 ? 10 : 100,
+    finished: index === 11,
+  }));
+  const get = state.get.getMockImplementation();
+  state.get.mockImplementation((path, config) => {
+    if (path === '/members/dropdowns/cell-groups') return Promise.resolve({ data: { data: [{ id: 4, name: 'Cell Four' }] } });
+    if (path === '/bible-reading/summary' && config?.params?.search === 'Reyes' && config.params.group_id === '2' && config.params.cell_group_id === '4') {
+      return Promise.resolve({ data: { data: { target: 31, total: 24, filtered_total: 12, finished: 4, members: [...members].reverse() } } });
+    }
+    return get(path, config);
+  });
+
+  render(<BibleReadingPage />);
+  await screen.findByRole('option', { name: 'Cell Four' });
+  fireEvent.change(screen.getByRole('searchbox', { name: 'Search name' }), { target: { value: ' Reyes ' } });
+  fireEvent.change(screen.getByRole('combobox', { name: 'Filter by group' }), { target: { value: '2' } });
+  fireEvent.change(screen.getByRole('combobox', { name: 'Filter by cell group' }), { target: { value: '4' } });
+  fireEvent.change(screen.getByRole('combobox', { name: 'Order members' }), { target: { value: 'name' } });
+  expect(await screen.findByText('Showing 10 of 12')).toBeInTheDocument();
+  expect(screen.queryByText('Reyes 12')).not.toBeInTheDocument();
+
+  for (const [label, format] of [['Download CSV', 'csv'], ['Download Excel', 'xlsx']]) {
+    state.get.mockClear();
+    state.download.mockClear();
+    const button = screen.getByRole('button', { name: label });
+    await waitFor(() => expect(button).toBeEnabled());
+    fireEvent.click(button);
+    await waitFor(() => expect(state.download).toHaveBeenCalledWith(
+      `plwm-mcc-bible-reading-${month}.csv`,
+      'Bible Reading',
+      expect.arrayContaining([['Search name', 'Reyes'], ['Group', 'Choir'], ['Cell group', 'Cell Four'], ['Order', 'Name A–Z']]),
+      expect.arrayContaining([
+        expect.objectContaining({ title: 'Summary', records: [['Members', 12], ['Finished', 1], ['Target days', 31]] }),
+        expect.objectContaining({ title: 'Member progress', records: members.map(({ name, completed, finished }) => [name, completed, finished ? 'Finished' : 'In progress']) }),
+      ]),
+      format,
+    ));
+    expect(state.get).toHaveBeenCalledWith('/bible-reading/summary', { params });
+  }
 });
 
 test('keeps progress visible and allows retry when memory verses fail to load', async () => {

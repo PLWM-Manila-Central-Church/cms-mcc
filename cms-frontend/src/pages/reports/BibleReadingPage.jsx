@@ -13,6 +13,8 @@ const monthLabel = (month) => new Date(`${month}-01T00:00:00Z`).toLocaleDateStri
 const dateLabel = (date) => new Date(`${date}T00:00:00Z`).toLocaleDateString('en-PH', {
   month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC',
 });
+const sortProgressRows = (members, sortBy) => [...members].sort((left, right) =>
+  (sortBy === 'name' ? 0 : right.completed - left.completed) || left.name.localeCompare(right.name));
 
 const S = {
   page: { maxWidth: 1100, margin: '0 auto', color: 'var(--mcc-ink, #0f172a)' },
@@ -55,23 +57,25 @@ export default function BibleReadingPage() {
   const verseRequest = useRef(0);
   const [saving, setSaving] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [form, setForm] = useState({ group_id: '', sunday_date: '', reference: '', verse_text: '' });
   const monthProgress = monthlyProgress?.month === month ? monthlyProgress : null;
   const monthVerses = monthlyVerses?.month === month ? monthlyVerses : null;
   const summary = monthProgress?.data;
   const verses = monthVerses?.data;
   const updatedAt = monthProgress?.updatedAt;
+  const progressParams = useMemo(() => ({
+    month,
+    ...(search.trim() ? { search: search.trim() } : {}),
+    ...(groupId ? { group_id: groupId } : {}),
+    ...(cellGroupId ? { cell_group_id: cellGroupId } : {}),
+  }), [month, search, groupId, cellGroupId]);
 
   const load = useCallback(async () => {
     const requestId = ++summaryRequest.current;
     setRefreshing(true);
     try {
-      const summaryResponse = await axiosInstance.get('/bible-reading/summary', { params: {
-        month,
-        ...(search.trim() ? { search: search.trim() } : {}),
-        ...(groupId ? { group_id: groupId } : {}),
-        ...(cellGroupId ? { cell_group_id: cellGroupId } : {}),
-      } });
+      const summaryResponse = await axiosInstance.get('/bible-reading/summary', { params: progressParams });
       if (requestId === summaryRequest.current) {
         setMonthlyProgress({ month, data: summaryResponse.data.data, updatedAt: new Date() });
       }
@@ -86,7 +90,7 @@ export default function BibleReadingPage() {
     } finally {
       if (requestId === summaryRequest.current) setRefreshing(false);
     }
-  }, [month, search, groupId, cellGroupId]);
+  }, [month, progressParams]);
 
   useEffect(() => {
     load();
@@ -137,12 +141,7 @@ export default function BibleReadingPage() {
   }, [loadVerses, verseRevision]);
   useEffect(() => { loadFilters(); }, [loadFilters]);
 
-  const progressRows = useMemo(() => {
-    const rows = [...(summary?.members || [])];
-    if (sortBy === 'name') rows.sort((a, b) => a.name.localeCompare(b.name));
-    else rows.sort((a, b) => b.completed - a.completed || a.name.localeCompare(b.name));
-    return rows;
-  }, [summary, sortBy]);
+  const progressRows = useMemo(() => sortProgressRows(summary?.members || [], sortBy), [summary, sortBy]);
   const visibleProgressRows = showAll ? progressRows : progressRows.slice(0, 10);
   const filteredFinished = progressRows.filter((member) => member.finished).length;
 
@@ -151,26 +150,37 @@ export default function BibleReadingPage() {
     setShowAll(false);
   };
 
-  const exportCsv = async (format = "csv") => {
+  const exportReport = async (format) => {
+    setExporting(true);
     setError('');
     try {
       const [progress, memory] = await Promise.all([
-        axiosInstance.get('/bible-reading/summary', { params: { month } }),
+        axiosInstance.get('/bible-reading/summary', { params: progressParams }),
         axiosInstance.get('/bible-reading/verses', { params: { month } }),
       ]);
       const report = progress.data.data;
-      if (report.members.length !== report.total) throw new Error('The report did not return all member progress records.');
-      await downloadReportCsv(`plwm-mcc-bible-reading-${month}.csv`, 'Bible Reading', [['Report period', monthLabel(month)]], [
+      if (report.members.length !== (report.filtered_total ?? report.total)) {
+        throw new Error('The report did not return all member progress records for this view.');
+      }
+      const rows = sortProgressRows(report.members, sortBy);
+      const metadata = [['Report period', monthLabel(month)]];
+      if (progressParams.search) metadata.push(['Search name', progressParams.search]);
+      if (groupId) metadata.push(['Group', groups.find((group) => String(group.id) === groupId)?.name ?? groupId]);
+      if (cellGroupId) metadata.push(['Cell group', cellGroups.find((group) => String(group.id) === cellGroupId)?.name ?? cellGroupId]);
+      metadata.push(['Order', sortBy === 'name' ? 'Name A–Z' : 'Most active']);
+      await downloadReportCsv(`plwm-mcc-bible-reading-${month}.csv`, 'Bible Reading', metadata, [
         { title: 'Summary', columns: ['Metric', 'Count'], records: [
-          ['Members', report.total], ['Finished', report.finished], ['Target days', report.target],
+          ['Members', rows.length], ['Finished', rows.filter((member) => member.finished).length], ['Target days', report.target],
         ] },
         { title: 'Member progress', columns: ['Member', 'Days completed', 'Status'],
-          records: report.members.map((member) => [member.name, member.completed, member.finished ? 'Finished' : 'In progress']) },
+          records: rows.map((member) => [member.name, member.completed, member.finished ? 'Finished' : 'In progress']) },
         { title: 'Sunday memory verses', columns: ['Sunday', 'Group', 'Reference', 'Verse'],
           records: memory.data.data.map((verse) => [verse.sunday_date, verse.group, verse.reference, verse.verse_text]) },
       ], format);
     } catch (failure) {
       setError(failure.response?.data?.message || failure.message || 'The report could not be exported.');
+    } finally {
+      setExporting(false);
     }
   };
 
@@ -214,8 +224,8 @@ export default function BibleReadingPage() {
           }} disabled={refreshing}>
             {refreshing ? 'Refreshing…' : 'Refresh'}
           </button>
-          <button type="button" style={S.button} onClick={() => exportCsv('xlsx')} disabled={!summary || !verses}>Download Excel</button>
-          <button type="button" style={S.button} onClick={() => exportCsv('csv')} disabled={!summary || !verses}>Download CSV</button>
+          <button type="button" style={S.button} onClick={() => exportReport('xlsx')} disabled={!summary || !verses || exporting}>Download Excel</button>
+          <button type="button" style={S.button} onClick={() => exportReport('csv')} disabled={!summary || !verses || exporting}>Download CSV</button>
           <button type="button" style={S.button} onClick={() => setMonth((value) => {
             const [year, monthNumber] = value.split('-').map(Number);
             const date = new Date(Date.UTC(year, monthNumber - 2, 1));
