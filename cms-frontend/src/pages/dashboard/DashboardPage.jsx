@@ -413,7 +413,7 @@ function getQuickActions(role, hasPermission) {
       act('Team Report', '/reports/team-attendance', 'teamReport', false, ['attendance', 'read']),
     ],
     [R.GROUP]: [
-      act('Ministry Roster', '/members', 'members', true, ['members', 'read']),
+      act('Group Roster', '/members', 'members', true, ['members', 'read']),
       act('Record Attendance', '/attendance/qr', 'qr', false, ['qr_attendance', 'read']),
       act('Follow-ups', '/outreach', 'outreach', false, ['outreach', 'read']),
       act('Team Report', '/reports/team-attendance', 'teamReport', false, ['attendance', 'read']),
@@ -622,20 +622,20 @@ function getDashboardConfig({ role, stats, hasPermission }) {
     case R.GROUP:
       return {
         metrics: [
-          metric('Ministry Members', fmtNumber(summary.membersInScope), summary.scopeName || 'Assigned ministry', '/members'),
+          metric('Group Members', fmtNumber(summary.membersInScope), summary.scopeName || 'Assigned group', '/members'),
           metric('Eligible Candidates', fmtNumber(summary.eligibleCandidates), 'Unassigned members matching rules', '/members'),
           metric('Upcoming Events', fmtNumber(stats.events.upcoming.length), 'Church calendar', '/events'),
           metric('Inventory Requests', fmtNumber(summary.pendingRequests), 'Pending review', '/inventory'),
         ],
         primaryLeftTitle: 'Upcoming Gatherings',
-        primaryLeftSubtitle: 'Next services and events for your ministry',
+        primaryLeftSubtitle: 'Next services and church events',
         primaryLeftAction: 'Events',
         primaryLeftActionPath: '/events',
         primaryLeftRows: scheduleRows.length ? scheduleRows : eventRows,
-        primaryRightTitle: 'Ministry Operations',
+        primaryRightTitle: 'Group Care',
         primaryRightSubtitle: 'Roster, attendance, and pastoral care',
         primaryRightRows: [
-          row('Ministry roster', 'Review members and assign eligible candidates.', '/members', fmtNumber(summary.membersInScope), 'g-roster'),
+          row('Group roster', 'Review members and assign eligible candidates.', '/members', fmtNumber(summary.membersInScope), 'g-roster'),
           row('Attendance follow-ups', 'Encourage members with recent absences.', '/outreach', 'Review', 'g-care'),
           row('Team attendance report', 'Monitor weekly and monthly participation.', '/reports/team-attendance', 'Report', 'g-rep'),
           row('Inventory requests', 'Request supplies for fellowship activities.', canInventory ? '/inventory' : null, fmtNumber(summary.pendingRequests), 'g-inv'),
