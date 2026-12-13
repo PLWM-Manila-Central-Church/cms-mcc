@@ -91,6 +91,23 @@ describe('synthetic preview isolation', () => {
     ]);
   });
 
+  it('keeps life-stage groups separate from serving ministries', async () => {
+    const lifeStageGroups = await axiosInstance.get('/ministries');
+    const servingMinistries = await axiosInstance.get('/groups');
+    const memberGroupOptions = await axiosInstance.get('/members/dropdowns/groups');
+
+    expect(lifeStageGroups.data.data.map((group) => group.name)).toEqual([
+      'Young Adults Fellowship',
+      "Men's Fellowship",
+      "Women's Fellowship",
+    ]);
+    expect(servingMinistries.data.data.map((group) => group.name)).toEqual([
+      'Worship Ministry',
+      'Community Care',
+    ]);
+    expect(memberGroupOptions.data.data).toEqual(lifeStageGroups.data.data);
+  });
+
   it('persists record changes only in browser local storage', async () => {
     await axiosInstance.post('/members', { first_name: 'Local', last_name: 'Demo', status: 'Active' });
     const response = await axiosInstance.get('/members');

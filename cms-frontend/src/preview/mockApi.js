@@ -58,11 +58,15 @@ const initialFixtures = () => ({
     { id: 502, transaction_date: '2026-12-12', description: 'Fellowship supplies (synthetic)', type: 'expense', amount: 1800, status: 'approved' },
   ],
   ministries: [
-    { id: 601, name: 'Worship Ministry', leader_name: 'Preview Leader', status: 'Active' },
-    { id: 602, name: 'Community Care', leader_name: 'Preview Leader', status: 'Active' },
+    { id: 702, name: 'Young Adults Fellowship', leader_name: 'Preview Leader', member_count: 8, active_member_count: 7, inactive_member_count: 1, age_min: 18, age_max: 35, status: 'Active', description: 'A synthetic fellowship group for young adults.' },
+    { id: 703, name: "Men's Fellowship", leader_name: 'Preview Leader', member_count: 6, active_member_count: 6, inactive_member_count: 0, status: 'Active', description: 'A synthetic fellowship group for men.' },
+    { id: 704, name: "Women's Fellowship", leader_name: 'Preview Leader', member_count: 7, active_member_count: 6, inactive_member_count: 1, status: 'Active', description: 'A synthetic fellowship group for women.' },
   ],
   cellgroups: [{ id: 701, name: 'Sample Cell Group', leader_name: 'Preview Leader', members_count: 12, status: 'Active' }],
-  groups: [{ id: 702, name: 'Young Adults Fellowship', leader_name: 'Preview Leader', members_count: 8, status: 'Active' }],
+  groups: [
+    { id: 601, name: 'Worship Ministry', leader_name: 'Preview Leader', member_count: 12, position_count: 3, open_task_count: 2, status: 'Active' },
+    { id: 602, name: 'Community Care', leader_name: 'Preview Leader', member_count: 8, position_count: 2, open_task_count: 1, status: 'Active' },
+  ],
   notifications: [],
 });
 
@@ -264,7 +268,7 @@ function syntheticResponse(method, path, body = null, query = new URLSearchParam
   if (lower === 'public/media') return baseEnvelope({ channels: {} });
   if (lower.startsWith('dashboard')) return baseEnvelope(buildDashboardStats(fixtures));
   if (method === 'GET' && lower === 'events/categories') return baseEnvelope(fixtures.eventCategories);
-  if (method === 'GET' && lower === 'members/dropdowns/groups') return baseEnvelope(fixtures.groups);
+  if (method === 'GET' && lower === 'members/dropdowns/groups') return baseEnvelope(fixtures.ministries);
   if (method === 'GET' && lower === 'members/dropdowns/cell-groups') return baseEnvelope(fixtures.cellgroups);
   if (lower === 'events/my-assignments') {
     const event = fixtures.events[0];
