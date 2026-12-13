@@ -176,7 +176,8 @@ export default function ArchivesPage() {
       await axiosInstance.patch(`/archives/${id}/restore`);
       setShowArchived(false);
       setPage(1);
-      fetchRecords();
+      // Let the state change trigger the effect so the request uses the active
+      // archive filter instead of this render's stale `showArchived` value.
       if (detailRecord?.id === id) setDetailRecord(null);
     } catch (err) { setError(err.response?.data?.message || 'Failed to restore record.'); }
   };
