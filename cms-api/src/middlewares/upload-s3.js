@@ -7,6 +7,7 @@ const path = require("path");
 const crypto = require("crypto");
 const fs = require("fs");
 const logger = require("../helpers/logger");
+const { getUploadLimitBytes } = require("../config/uploadLimits");
 
 const S3_ENDPOINT = process.env.S3_ENDPOINT;
 const S3_BUCKET   = process.env.S3_BUCKET;
@@ -103,55 +104,55 @@ exports.archiveUpload = s3Enabled
   ? multer({
       storage: createS3Storage("archives"),
       fileFilter: fileFilter(ALLOWED_ARCHIVE_EXT, ALLOWED_ARCHIVE_MIME),
-      limits: { fileSize: 25 * 1024 * 1024 },
+      limits: { fileSize: getUploadLimitBytes(25) },
     })
   : multer({
       storage: createDiskFallback("archives"),
       fileFilter: fileFilter(ALLOWED_ARCHIVE_EXT, ALLOWED_ARCHIVE_MIME),
-      limits: { fileSize: 25 * 1024 * 1024 },
+      limits: { fileSize: getUploadLimitBytes(25) },
     });
 
 exports.receiptUpload = s3Enabled
   ? multer({
       storage: createS3Storage("receipts"),
       fileFilter: fileFilter(ALLOWED_RECEIPT_EXT, ALLOWED_RECEIPT_MIME),
-      limits: { fileSize: 10 * 1024 * 1024 },
+      limits: { fileSize: getUploadLimitBytes(10) },
     })
   : multer({
       storage: createDiskFallback("receipts"),
       fileFilter: fileFilter(ALLOWED_RECEIPT_EXT, ALLOWED_RECEIPT_MIME),
-      limits: { fileSize: 10 * 1024 * 1024 },
+      limits: { fileSize: getUploadLimitBytes(10) },
     });
 
 exports.profileUpload = s3Enabled
   ? multer({
       storage: createS3Storage("profiles"),
       fileFilter: fileFilter(ALLOWED_PROFILE_EXT, ALLOWED_PROFILE_MIME),
-      limits: { fileSize: 5 * 1024 * 1024 },
+      limits: { fileSize: getUploadLimitBytes(5) },
     })
   : multer({
       storage: createDiskFallback("profiles"),
       fileFilter: fileFilter(ALLOWED_PROFILE_EXT, ALLOWED_PROFILE_MIME),
-      limits: { fileSize: 5 * 1024 * 1024 },
+      limits: { fileSize: getUploadLimitBytes(5) },
     });
 
 exports.eventImageUpload = s3Enabled
   ? multer({
       storage: createS3Storage("event-images"),
       fileFilter: fileFilter(ALLOWED_EVENT_IMAGE_EXT, ALLOWED_EVENT_IMAGE_MIME),
-      limits: { fileSize: 5 * 1024 * 1024 },
+      limits: { fileSize: getUploadLimitBytes(5) },
     })
   : multer({
       storage: createDiskFallback("event-images"),
       fileFilter: fileFilter(ALLOWED_EVENT_IMAGE_EXT, ALLOWED_EVENT_IMAGE_MIME),
-      limits: { fileSize: 5 * 1024 * 1024 },
+      limits: { fileSize: getUploadLimitBytes(5) },
     });
 
 // Evidence is served by its own record-based authorization routes.
 exports.readingProofUpload = multer({
   storage: multer.memoryStorage(),
   fileFilter: fileFilter(ALLOWED_RECEIPT_EXT, ALLOWED_RECEIPT_MIME),
-  limits: { fileSize: 10 * 1024 * 1024, files: 1, fields: 0 },
+  limits: { fileSize: getUploadLimitBytes(10), files: 1, fields: 0 },
 });
 
 exports.storeReadingProof = async (file) => {

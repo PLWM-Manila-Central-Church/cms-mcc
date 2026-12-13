@@ -5,6 +5,7 @@ import { useEffect } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import OfflineBanner from './components/common/OfflineBanner';
 import ErrorBoundary from './components/common/ErrorBoundary';
+import PreviewModeBanner from './preview/PreviewModeBanner';
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -90,6 +91,7 @@ function App() {
         <BrowserRouter>
           <AuthProvider>
             <GlobalPrefsApplicator />
+            <PreviewModeBanner />
             <OfflineBanner />
             <AppRoutes />
           </AuthProvider>

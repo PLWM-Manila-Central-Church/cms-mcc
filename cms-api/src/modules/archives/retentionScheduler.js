@@ -21,7 +21,7 @@ const run = async () => {
 };
 
 exports.startArchiveRetention = () => {
-  if (timer) return;
+  if (process.env.NODE_ENV === "test" || process.env.ARCHIVE_RETENTION_ENABLED !== "true" || timer) return;
   firstRun = setTimeout(() => { run(); }, 60 * 1000);
   timer = setInterval(() => { run(); }, DAY_MS);
   timer.unref?.();

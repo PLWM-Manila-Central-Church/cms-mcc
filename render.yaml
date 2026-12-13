@@ -11,7 +11,7 @@ services:
     rootDir: cms-api
     buildCommand: npm ci
     startCommand: npm start
-    healthCheckPath: /health
+    healthCheckPath: /health/ready
     autoDeployTrigger: checksPass
     envVars:
       - key: NODE_ENV
@@ -55,7 +55,17 @@ services:
       - key: MAX_FILE_SIZE_MB
         value: "25"
       - key: MIGRATE_ON_START
+        value: "false"
+      - key: OUTREACH_SCHEDULER_ENABLED
         value: "true"
+      - key: ARCHIVE_RETENTION_ENABLED
+        value: "true"
+      - key: INVENTORY_DUE_NOTICES_ENABLED
+        value: "true"
+      - key: SMS_DELIVERY_ENABLED
+        value: "false"
+      - key: SMS_AUTOMATIC_DELIVERY_ENABLED
+        value: "false"
       - key: S3_ENDPOINT
         sync: false
       - key: S3_BUCKET

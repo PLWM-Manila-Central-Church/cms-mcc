@@ -37,7 +37,7 @@ async function sendDueNotices(now = new Date()) {
 }
 
 function startInventoryDueNotices() {
-  if (process.env.NODE_ENV === "test" || timer) return;
+  if (process.env.NODE_ENV === "test" || process.env.INVENTORY_DUE_NOTICES_ENABLED !== "true" || timer) return;
   const tick = () => {
     if (pending) return;
     pending = sendDueNotices().catch(error => logger.warn({ code: error?.original?.code || error?.name }, "Inventory due notices will retry."))

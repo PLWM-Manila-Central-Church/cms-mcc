@@ -1,0 +1,67 @@
+name: Production database migrations
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: Type "run" to approve pending production migrations
+        required: true
+        type: choice
+        options:
+          - stop
+          - run
+        default: stop
+      backup_reference:
+        description: Identifier for the verified pre-migration TiDB backup or restore point
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mcc-production-database-migration
+  cancel-in-progress: false
+
+jobs:
+  migrate:
+    if: github.ref == 'refs/heads/main' && inputs.confirmation == 'run' && inputs.backup_reference != ''
+    runs-on: ubuntu-latest
+    environment: production
+    defaults:
+      run:
+        working-directory: cms-api
+    steps:
+      - name: Check out approved main commit
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: cms-api/package-lock.json
+      - name: Install API dependencies
+        run: npm ci
+      - name: Install optional TiDB CA certificate
+        run: |
+          if [ -n "$DB_CA_CERT" ]; then
+            printf '%s' "$DB_CA_CERT" > "$RUNNER_TEMP/tidb-ca.pem"
+            chmod 600 "$RUNNER_TEMP/tidb-ca.pem"
+            echo "DB_CA_PATH=$RUNNER_TEMP/tidb-ca.pem" >> "$GITHUB_ENV"
+          fi
+        env:
+          DB_CA_CERT: ${{ secrets.DB_CA_CERT }}
+      - name: Run protected production migrations
+        run: npm run db:migrate
+        env:
+          NODE_ENV: production
+          PRODUCTION_MIGRATION_APPROVED: "true"
+          DB_HOST: ${{ secrets.DB_HOST }}
+          DB_PORT: ${{ secrets.DB_PORT }}
+          DB_NAME: ${{ secrets.DB_NAME }}
+          DB_USER: ${{ secrets.DB_USER }}
+          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+          DB_SSL: ${{ vars.DB_SSL }}
+          PRODUCTION_BACKUP_REFERENCE: ${{ inputs.backup_reference }}

@@ -44,7 +44,7 @@ const afterSessionChange = (sessionId, transaction) => {
   else schedule();
 };
 const startScheduler = () => {
-  if (process.env.NODE_ENV === "test" || process.env.OUTREACH_SCHEDULER_ENABLED === "false" || interval) return;
+  if (process.env.NODE_ENV === "test" || process.env.OUTREACH_SCHEDULER_ENABLED !== "true" || interval) return;
   interval = setInterval(() => runCycle().catch(() => logger.warn("Outreach scheduler check failed; pending work remains in the database")), 60000);
   interval.unref();
 };

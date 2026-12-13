@@ -22,7 +22,9 @@
   "scripts": {
     "start": "node src/server.js",
     "dev": "node --watch --watch-preserve-output src/server.js",
-    "db:migrate": "sequelize-cli db:migrate",
+    "db:migrate": "node scripts/run-migrations.js",
+    "config:check": "node scripts/check-config.js",
+    "config:check:production": "node scripts/check-config.js --production",
     "db:catalog": "node scripts/export-schema-catalog.js",
     "db:validate:catalog": "node scripts/export-schema-catalog.js --check",
     "db:catalog:live": "node scripts/export-live-schema-catalog.js",
@@ -41,7 +43,7 @@
     "demo:cleanup": "node scripts/demo-data.js cleanup"
   },
   "engines": {
-    "node": "20.x"
+    "node": "24.x"
   },
   "keywords": [],
   "author": "",

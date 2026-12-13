@@ -5,6 +5,9 @@ import './styles/workspace.css';
 import './styles/roleWorkspaces.css';
 import App from './App';
 import reportWebVitals from './reportWebVitals';
+import { enablePreviewApi } from './preview/mockApi';
+
+if (process.env.REACT_APP_PREVIEW_MODE === 'true') enablePreviewApi();
 
 const root = ReactDOM.createRoot(document.getElementById('root'));
 root.render(
