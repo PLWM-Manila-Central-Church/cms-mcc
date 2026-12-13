@@ -13,19 +13,19 @@ This guide describes the deployment safeguards prepared on `User/deployment-hard
 - `/health` keeps its existing response contract. `/health/live` and `/health/ready` separate process liveness from bounded database readiness.
 - Scheduler startup is explicit. Upload middleware applies `MAX_FILE_SIZE_MB` as a global ceiling while preserving smaller route-specific limits.
 - Backend and frontend package engines and CI use Node.js 24.
-- Clean Node.js 24 installs completed. The full backend suite passed (517 tests, 27 skipped) and frontend suite passed (496 tests); Vite preview/production guards and public-site builds passed locally.
+- Clean Node.js 24 installs completed. The backend suite passed previously (517 tests, 27 skipped). A local full frontend run passed 499 of 500 tests before two fixes: archive restore no longer issues a stale archived-list fetch, and the lazy V2 route test now allows five seconds. Both corrected tests pass in targeted runs. GitHub CI run #159 passed on final code commit `4d9cc948d0c5cb42741b837106deb5fd0f63d01c`. The Node.js 24 production build passes; ExcelJS still emits a 929.56 kB chunk warning.
 - The backend production dependency audit has no findings. The frontend production dependency audit retains five moderate findings; the backend full-tree audit retains moderate development-tool findings. Review these before accepting a release.
 
 ## Decisions that remain open
 
 1. Reconcile this branch against the preserved local work before selecting a release commit.
-2. Rebuild the Vercel preview after fixing the synthetic dashboard response. The prior preview confirmed the banner, noindex header, fail-closed `/api` routing, and no observed requests to Render, but the Finance Team dashboard crashed on missing synthetic finance data.
-3. Review the Render drift: live `MIGRATE_ON_START=true`, absent scheduler switches, and missing `/health/live` and `/health/ready`. Align the runtime flags with the code release; do not edit them in isolation.
-4. Compare the 132 release migration files with the 134 live `SequelizeMeta` entries and complete a restore rehearsal before any schema change.
+2. Keep preview acceptance limited to what was checked: the protected Vercel preview for commit `4d9cc948d0c5cb42741b837106deb5fd0f63d01c` is Ready; `/groups`, `/ministries`, the Finance Team dashboard, and fail-closed `/api/unknown` were verified with synthetic data. Complete the remaining role/form workflows and repeat browser-network inspection on the final preview before sign-off.
+3. Review the confirmed Render drift: `MIGRATE_ON_START=true`, absent scheduler switches, and missing `/health/live` and `/health/ready`. The live service uses repository `main`, root `cms-api`, `npm ci`, `npm start`, and `/health`, on a Free instance. Align runtime flags with the code release; do not edit them in isolation.
+4. Confirm the TiDB production/main target and compare exact migration names. The SQL Editor was in `PREVIEW` context, with branch `mcc-local-dev` parented to `main`; previous counts of 108 tables and 134 migration rows are not production evidence. The visible saved verification query was left untouched and not run. Backup retention is one day; complete a restore rehearsal before any schema change.
 5. Establish the protected migration credential path. The GitHub `production` environment currently has no reviewers, branch restriction, secrets, or variables; the migration workflow cannot run as configured.
 6. Add required GitHub branch and environment protections. Current CI passes on `main`, but no branch protection rule exists.
 7. Verify Brevo and durable object storage before enabling dependent features. Email notifications and SMS are currently disabled; SMS automatic delivery remains disabled.
-8. Review the 11 high Dependabot alerts still open on default `main`. The hardening candidate's backend and frontend trees show no high or critical findings, but the frontend retains five moderate production findings and backend development dependencies retain 21 moderate findings. Local suites and builds have passed; production migration/restore, a Vercel preview for the candidate, and TiDB migration-name reconciliation remain unverified.
+8. Review the 11 high Dependabot alerts still open on default `main`. The hardening candidate's backend and frontend trees show no high or critical findings, but the frontend retains five moderate production findings and backend development dependencies retain 21 moderate findings. Production migration/restore and TiDB migration-name reconciliation remain unverified; the release remains blocked on those database and recovery prerequisites.
 
 ## Service map
 

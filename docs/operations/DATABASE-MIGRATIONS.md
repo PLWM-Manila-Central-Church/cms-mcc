@@ -5,10 +5,10 @@ The hardening branch disables production startup migrations and rejects `MIGRATE
 ## Live database evidence (2026-12-14)
 
 - TiDB Cloud shows the active `PLWM-MCC` Starter cluster on TiDB v8.5.3 in Singapore.
-- The TiDB SQL Editor returned a `church_cms` schema with 108 base tables and 134 rows in `SequelizeMeta`. Its query context did not identify whether it was connected to `main` or `mcc-local-dev`; the cluster branch page lists `mcc-local-dev` with parent `main`.
-- This release checkout contains 132 migration files. First confirm the editor is targeting `main`, then reconcile exact applied names against the 132 source files. The count difference is a release blocker for migration work, but by itself does not establish that the database is missing two changes or that it has lost data.
-- The latest listed backup completed successfully at `2026-12-13 18:00:30 UTC`; settings showed a daily schedule and 30-day retention. No restore rehearsal has been observed, so recoverability remains unverified.
-- Metadata-only read queries were used. No production migrations, seeds, updates, deletes, or row-level exports were performed.
+- The SQL Editor and branch inventory are labeled `PREVIEW`. The only listed branch is `mcc-local-dev`, parented to `main`, with 0 MiB row storage. The editor reports “No database used.”
+- Earlier SQL Editor metadata showed 108 base tables and 134 `SequelizeMeta` rows, but that result came from Preview context and is not evidence about production/main. This release checkout contains 132 migration files; reconcile exact production applied names only after a read-only connection to main is positively confirmed.
+- The latest listed backup completed successfully at `2026-12-13 18:00:30 UTC` and was set to expire after one day. Backup settings showed a daily schedule at 18:00 UTC and one-day retention. No restore rehearsal has been observed, so recovery is unverified and retention is a release blocker for schema work.
+- No production/main query, migration, seed, update, delete, or row-level export was performed. The editor's existing read-only verification query was left untouched and not run.
 
 ## Local and CI migrations
 
@@ -32,7 +32,7 @@ The migration runner independently checks main-branch GitHub Actions context, ex
 
 ## Migration release sequence
 
-1. Compare all 132 source filenames with the 134 applied `SequelizeMeta` names and inspect the exact pending migration list from the approved commit. Stop if the lists are not reconciled.
+1. Confirm the database connection is production/main using authoritative cluster context, then compare all approved source migration filenames with exact applied `SequelizeMeta` names. Stop if the target or lists are not verified.
 2. Rehearse from an empty isolated database and a sanitized representative schema.
 3. Confirm the change is additive/backward-compatible with the currently deployed API.
 4. Verify a recoverable TiDB backup or restore point and record its reference.

@@ -13,7 +13,7 @@ No production deployment is performed by this procedure automatically. Use it on
 - Confirm Render previous deployment and Vercel previous production deployment identifiers.
 - Check that preview isolation and production same-origin routing have been validated on a real preview.
 - Confirm the GitHub `production` environment has required reviewers, a `main`-only deployment policy, and an approved database credential path. It currently has no reviewers, restrictions, secrets, or variables.
-- Reconcile the live 134 migration-history entries against the release checkout's 132 migration files. A count difference alone is not proof of drift; the exact names must be compared.
+- Confirm a read-only TiDB connection to production/main, then compare exact applied migration names with the approved release files. The earlier 134-row migration count came from SQL Editor Preview context and is not production evidence; no production/main migration list has been verified.
 
 ## Release order
 

@@ -12,8 +12,8 @@ No release from `User/deployment-hardening` has been deployed to production.
 | Operator/reviewer | Not recorded in this audit |
 | Render deployment ID | `dep-dc9t1gsipgvc739nifs0` |
 | Vercel deployment ID | `1MoAa8tW8VKEFxJLS1ueYnNMEpxD` |
-| TiDB migration state | SQL Editor returned 134 `SequelizeMeta` rows; branch context not exposed, and exact names are not reconciled with the 132-file release source |
-| Backup/recovery reference | Latest listed backup succeeded 2026-12-14 02:00 Asia/Manila; restore not rehearsed |
+| TiDB migration state | SQL Editor was in `PREVIEW` context; earlier 134-row `SequelizeMeta` count is not production/main evidence. Exact production migration names remain unverified. |
+| Backup/recovery reference | Latest observed backup succeeded 2026-12-14 02:00 Asia/Manila, with one-day retention; restore not rehearsed |
 | Configuration changes (names only) | None made |
 | Required checks | Existing `main` CI run #153 passed; no production release checks were run for this audit |
 | Known limitations | Render `/health/live` and `/health/ready` return 404; startup migration flag is true; protected GitHub migration environment is not configured |
