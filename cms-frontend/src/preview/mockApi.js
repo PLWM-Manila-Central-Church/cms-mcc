@@ -258,6 +258,13 @@ function syntheticResponse(method, path, body = null, query = new URLSearchParam
   if (lower === 'public/content') return baseEnvelope(publicContent);
   if (lower === 'public/media') return baseEnvelope({ channels: {} });
   if (lower.startsWith('dashboard')) return baseEnvelope(buildDashboardStats(fixtures));
+  if (lower === 'events/my-assignments') {
+    const event = fixtures.events[0];
+    return baseEnvelope(event ? [{
+      event: { ...event, start_date: event.start_date || event.date },
+      duties: ['Welcome team'],
+    }] : []);
+  }
 
   const bucket = bucketForPath(path);
   if (!bucket) return baseEnvelope({ items: [], synthetic: true, message: 'No synthetic fixture is registered for this route.' });

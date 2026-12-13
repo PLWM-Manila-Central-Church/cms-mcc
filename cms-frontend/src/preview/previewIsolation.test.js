@@ -54,6 +54,15 @@ describe('synthetic preview isolation', () => {
     expect(stats.roleSummary.recordsThisMonth).toBe(2);
   });
 
+  it('returns event assignments in the shape expected by the finance workspace', async () => {
+    const response = await axiosInstance.get('/events/my-assignments');
+
+    expect(response.data.data).toEqual([{
+      event: expect.objectContaining({ id: 201, title: 'Sunday Worship Service', start_date: '2026-12-20' }),
+      duties: ['Welcome team'],
+    }]);
+  });
+
   it('persists record changes only in browser local storage', async () => {
     await axiosInstance.post('/members', { first_name: 'Local', last_name: 'Demo', status: 'Active' });
     const response = await axiosInstance.get('/members');
