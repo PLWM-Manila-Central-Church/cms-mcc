@@ -38,8 +38,12 @@ const initialFixtures = () => ({
     { id: 2, name: 'Preview Member', email: 'member@example.test', roleName: 'Member', status: 'Active' },
   ],
   events: [
-    { id: 201, title: 'Sunday Worship Service', date: '2026-12-20', start_time: '10:00', location: 'Manila Central Church', status: 'published', capacity: 120, registrations_count: 36 },
-    { id: 202, title: 'Community Bible Study', date: '2026-12-22', start_time: '18:30', location: 'Main Fellowship Hall', status: 'published', capacity: 40, registrations_count: 12 },
+    { id: 201, title: 'Sunday Worship Service', date: '2026-12-20', start_date: '2026-12-20', start_time: '10:00', location: 'Manila Central Church', category_id: 801, status: 'Upcoming', lifecycle_status: 'published', capacity: 120, registrations_count: 36 },
+    { id: 202, title: 'Community Bible Study', date: '2026-12-22', start_date: '2026-12-22', start_time: '18:30', location: 'Main Fellowship Hall', category_id: 802, status: 'Upcoming', lifecycle_status: 'published', capacity: 40, registrations_count: 12 },
+  ],
+  eventCategories: [
+    { id: 801, name: 'Worship' },
+    { id: 802, name: 'Bible Study' },
   ],
   attendance: [
     { id: 301, member_id: 101, member_name: 'Maya Sample', service_name: 'Sunday Worship Service', date: '2026-12-13', status: 'present' },
@@ -58,6 +62,7 @@ const initialFixtures = () => ({
     { id: 602, name: 'Community Care', leader_name: 'Preview Leader', status: 'Active' },
   ],
   cellgroups: [{ id: 701, name: 'Sample Cell Group', leader_name: 'Preview Leader', members_count: 12, status: 'Active' }],
+  groups: [{ id: 702, name: 'Young Adults Fellowship', leader_name: 'Preview Leader', members_count: 8, status: 'Active' }],
   notifications: [],
 });
 
@@ -121,7 +126,7 @@ const normalizePath = (configOrUrl) => {
 
 const bucketForPath = (path) => {
   const first = path.split('/')[0];
-  const aliases = { member: 'members', members: 'members', users: 'users', events: 'events', event: 'events', attendance: 'attendance', inventory: 'inventory', finance: 'finance', ministries: 'ministries', ministry: 'ministries', cellgroups: 'cellgroups', groups: 'cellgroups', notifications: 'notifications' };
+  const aliases = { member: 'members', members: 'members', users: 'users', events: 'events', event: 'events', attendance: 'attendance', inventory: 'inventory', finance: 'finance', ministries: 'ministries', ministry: 'ministries', cellgroups: 'cellgroups', groups: 'groups', notifications: 'notifications' };
   return aliases[first] || null;
 };
 
@@ -258,6 +263,9 @@ function syntheticResponse(method, path, body = null, query = new URLSearchParam
   if (lower === 'public/content') return baseEnvelope(publicContent);
   if (lower === 'public/media') return baseEnvelope({ channels: {} });
   if (lower.startsWith('dashboard')) return baseEnvelope(buildDashboardStats(fixtures));
+  if (method === 'GET' && lower === 'events/categories') return baseEnvelope(fixtures.eventCategories);
+  if (method === 'GET' && lower === 'members/dropdowns/groups') return baseEnvelope(fixtures.groups);
+  if (method === 'GET' && lower === 'members/dropdowns/cell-groups') return baseEnvelope(fixtures.cellgroups);
   if (lower === 'events/my-assignments') {
     const event = fixtures.events[0];
     return baseEnvelope(event ? [{
@@ -275,6 +283,44 @@ function syntheticResponse(method, path, body = null, query = new URLSearchParam
       return baseEnvelope({ budgets: [], advances: [], liquidations: [] });
     }
     if (lower.includes('options') || lower.includes('search')) rows = fixtures.members;
+    if (lower === 'members') {
+      const page = Math.max(1, Number(query.get('page') || 1));
+      const limit = Math.max(1, Math.min(100, Number(query.get('limit') || 20)));
+      const filtered = fixtures.members.filter((member) => {
+        const search = query.get('search')?.toLowerCase();
+        const status = query.get('status');
+        return (!search || JSON.stringify(member).toLowerCase().includes(search))
+          && (!status || member.status === status);
+      });
+      return baseEnvelope({
+        members: filtered.slice((page - 1) * limit, page * limit),
+        total: filtered.length,
+        total_pages: Math.max(1, Math.ceil(filtered.length / limit)),
+      });
+    }
+    if (lower === 'events') {
+      const page = Math.max(1, Number(query.get('page') || 1));
+      const limit = Math.max(1, Math.min(100, Number(query.get('limit') || 20)));
+      const filtered = fixtures.events.filter((event) => {
+        const search = query.get('search')?.toLowerCase();
+        const status = query.get('status');
+        const categoryId = query.get('category_id');
+        return (!search || JSON.stringify(event).toLowerCase().includes(search))
+          && (!status || event.status === status)
+          && (!categoryId || String(event.category_id) === categoryId);
+      });
+      const statusCounts = { All: fixtures.events.length, Draft: 0, Upcoming: 0, Ongoing: 0, Completed: 0, Cancelled: 0 };
+      fixtures.events.forEach((event) => {
+        const status = event.status in statusCounts ? event.status : 'Upcoming';
+        statusCounts[status] += 1;
+      });
+      return baseEnvelope({
+        events: filtered.slice((page - 1) * limit, page * limit),
+        total: filtered.length,
+        total_pages: Math.max(1, Math.ceil(filtered.length / limit)),
+        status_counts: statusCounts,
+      });
+    }
     if (segments.length > 1 && /^\d+$/.test(segments[1])) {
       const row = rows.find((entry) => String(entry.id) === segments[1]);
       return baseEnvelope(row || rows[0] || null);

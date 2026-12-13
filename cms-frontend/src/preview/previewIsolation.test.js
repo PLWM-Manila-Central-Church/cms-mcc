@@ -63,10 +63,38 @@ describe('synthetic preview isolation', () => {
     }]);
   });
 
+  it('matches the list and dropdown contracts used by member and event workspaces', async () => {
+    const members = await axiosInstance.get('/members?page=1&limit=20');
+    expect(members.data.data).toMatchObject({
+      total: 3,
+      total_pages: 1,
+    });
+    expect(members.data.data.members[0]).toMatchObject({ id: 101, first_name: 'Maya' });
+
+    const groups = await axiosInstance.get('/members/dropdowns/groups');
+    const cellGroups = await axiosInstance.get('/members/dropdowns/cell-groups');
+    expect(groups.data.data[0]).toMatchObject({ id: 702, name: 'Young Adults Fellowship' });
+    expect(cellGroups.data.data[0]).toMatchObject({ id: 701, name: 'Sample Cell Group' });
+
+    const events = await axiosInstance.get('/events?page=1&limit=20');
+    expect(events.data.data).toMatchObject({
+      total: 2,
+      total_pages: 1,
+      status_counts: { All: 2, Upcoming: 2 },
+    });
+    expect(events.data.data.events[0]).toMatchObject({ id: 201, title: 'Sunday Worship Service', status: 'Upcoming' });
+
+    const categories = await axiosInstance.get('/events/categories');
+    expect(categories.data.data).toEqual([
+      { id: 801, name: 'Worship' },
+      { id: 802, name: 'Bible Study' },
+    ]);
+  });
+
   it('persists record changes only in browser local storage', async () => {
     await axiosInstance.post('/members', { first_name: 'Local', last_name: 'Demo', status: 'Active' });
     const response = await axiosInstance.get('/members');
-    expect(response.data.data.some((member) => member.first_name === 'Local')).toBe(true);
+    expect(response.data.data.members.some((member) => member.first_name === 'Local')).toBe(true);
   });
 
   it('rejects absolute requests to the production API', async () => {
