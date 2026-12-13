@@ -34,6 +34,26 @@ describe('synthetic preview isolation', () => {
     expect(stats.data.upcomingEvents[0].title).toBe('Sunday Worship Service');
   });
 
+  it('returns the complete synthetic dashboard shape used by role workspaces', async () => {
+    const response = await axiosInstance.get('/dashboard/stats');
+    const stats = response.data.data;
+
+    expect(stats.synthetic).toBe(true);
+    expect(stats.finance).toMatchObject({
+      availableBalance: 10700,
+      totalThisMonth: 12500,
+      totalExpenseThisMonth: 1800,
+      netThisMonth: 10700,
+    });
+    expect(stats.members).toMatchObject({ total: 3, active: 2 });
+    expect(stats.events.upcoming[0]).toMatchObject({ title: 'Sunday Worship Service', start_date: '2026-12-20' });
+    expect(stats.services).toMatchObject({ upcoming: 1 });
+    expect(stats.inventory).toEqual({ pendingRequests: 1, lowStock: 1 });
+    expect(stats.upcomingSchedules).toHaveLength(3);
+    expect(stats.attendanceOverview[0].total).toBe(2);
+    expect(stats.roleSummary.recordsThisMonth).toBe(2);
+  });
+
   it('persists record changes only in browser local storage', async () => {
     await axiosInstance.post('/members', { first_name: 'Local', last_name: 'Demo', status: 'Active' });
     const response = await axiosInstance.get('/members');

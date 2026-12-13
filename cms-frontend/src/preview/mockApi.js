@@ -137,6 +137,112 @@ const publicContent = {
   ],
 };
 
+const buildDashboardStats = (fixtures) => {
+  const members = fixtures.members || [];
+  const financeRecords = (fixtures.finance || []).map((record) => ({
+    ...record,
+    category: { name: record.type === 'income' ? 'Offering' : 'Church expense' },
+  }));
+  const totalThisMonth = financeRecords
+    .filter((record) => record.type === 'income')
+    .reduce((total, record) => total + Number(record.amount || 0), 0);
+  const totalExpenseThisMonth = financeRecords
+    .filter((record) => record.type === 'expense')
+    .reduce((total, record) => total + Number(record.amount || 0), 0);
+  const financeBalance = Math.round((totalThisMonth - totalExpenseThisMonth) * 100) / 100;
+  const events = (fixtures.events || []).map((event) => ({
+    ...event,
+    start_date: event.start_date || event.date,
+  }));
+  const services = [
+    { id: 801, title: 'Sunday Worship Service', service_date: '2026-12-20', service_time: '10:00' },
+  ];
+  const upcomingSchedules = [
+    ...services.map((service) => ({
+      id: `service-${service.id}`,
+      kind: 'Service',
+      title: service.title,
+      date: service.service_date,
+      time: service.service_time,
+      detail: 'Regular worship service',
+      path: `/services/${service.id}/attendance`,
+    })),
+    ...events.map((event) => ({
+      id: `event-${event.id}`,
+      kind: 'Event',
+      title: event.title,
+      date: event.start_date,
+      time: event.start_time,
+      detail: event.location || 'Church event',
+      path: `/events/${event.id}`,
+    })),
+  ].sort((left, right) => String(left.date || '').localeCompare(String(right.date || '')));
+  const attendanceTrend = [{
+    service_id: 801,
+    title: 'Sunday Worship Service',
+    service_date: '2026-12-13',
+    total: (fixtures.attendance || []).length,
+    active: (fixtures.attendance || []).length,
+    inactive: 0,
+  }];
+
+  return {
+    members: {
+      total: members.length,
+      active: members.filter((member) => member.status === 'Active').length,
+      newThisMonth: members.filter((member) => String(member.joined_date || '').startsWith('2026-12')).length,
+    },
+    finance: {
+      totalThisMonth,
+      totalExpenseThisMonth,
+      netThisMonth: financeBalance,
+      availableBalance: financeBalance,
+      pendingExpenses: 0,
+      recentRecords: financeRecords,
+    },
+    services: { upcoming: services.length, list: services },
+    events: { upcoming: events },
+    inventory: { pendingRequests: 1, lowStock: 1 },
+    upcomingSchedules,
+    attendanceOverview: attendanceTrend.map((row) => ({ ...row, delta: null })),
+    attendanceTrend,
+    cellGroupAbsences: [{
+      cellGroupId: 701,
+      cellGroupName: 'Sample Cell Group',
+      totalMembers: 12,
+      attended: (fixtures.attendance || []).length,
+      absent: Math.max(0, 12 - (fixtures.attendance || []).length),
+    }],
+    latestService: {
+      id: 801,
+      title: 'Sunday Worship Service',
+      service_date: '2026-12-13',
+    },
+    recentActivity: [{
+      id: 901,
+      label: 'Synthetic preview data loaded',
+      actor: 'Preview Administrator',
+      created_at: '2026-12-14T00:00:00.000Z',
+    }],
+    roleSummary: {
+      scopeName: 'All systems',
+      activeUsers: 2,
+      todayAttendance: 2,
+      membersInScope: 12,
+      eligibleCandidates: 3,
+      assignedTeamCount: 2,
+      recordsThisMonth: financeRecords.length,
+      pendingExpenses: 0,
+      pendingArchives: 1,
+      pendingInvites: 1,
+      pendingRequests: 1,
+      openFollowUps: 1,
+      pendingCampaigns: 0,
+    },
+    synthetic: true,
+  };
+};
+
 function syntheticResponse(method, path, body = null, query = new URLSearchParams()) {
   const fixtures = readFixtures();
   const lower = path.toLowerCase();
@@ -151,15 +257,7 @@ function syntheticResponse(method, path, body = null, query = new URLSearchParam
   });
   if (lower === 'public/content') return baseEnvelope(publicContent);
   if (lower === 'public/media') return baseEnvelope({ channels: {} });
-  if (lower.startsWith('dashboard')) return baseEnvelope({
-    totalMembers: fixtures.members.length,
-    activeMembers: fixtures.members.filter((member) => member.status === 'Active').length,
-    upcomingEvents: fixtures.events.length,
-    recentAttendance: fixtures.attendance.length,
-    totalIncome: 12500,
-    totalExpenses: 1800,
-    synthetic: true,
-  });
+  if (lower.startsWith('dashboard')) return baseEnvelope(buildDashboardStats(fixtures));
 
   const bucket = bucketForPath(path);
   if (!bucket) return baseEnvelope({ items: [], synthetic: true, message: 'No synthetic fixture is registered for this route.' });

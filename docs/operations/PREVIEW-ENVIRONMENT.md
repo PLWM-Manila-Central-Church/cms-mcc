@@ -37,4 +37,4 @@ The frontend also detects `VERCEL_ENV=preview`; confirm Vercel exposes its syste
 7. Test a direct preview `/api/unknown` request and confirm the synthetic 404.
 8. Confirm the preview URL remains protected and non-indexable.
 
-The code is prepared, but no new preview deployment has been built yet. The Vercel Preview variable and actual preview-host behavior remain pending release validation.
+The GitHub integration did not produce a `cms-mcc` preview deployment for the hardening PR automatically, so a preview-only build was created from the connected repository. Its actual Vercel host rendered the synthetic-data banner, returned the fail-closed API response for an unknown route, and carried `X-Robots-Tag: noindex, nofollow`. Browser network inspection did not show requests to Render. Testing the Finance Team `/dashboard` route exposed a missing `finance` object in the synthetic dashboard fixture, which caused a runtime error. That defect is being fixed; the preview acceptance checklist remains open until the updated commit renders each tested role workspace cleanly.

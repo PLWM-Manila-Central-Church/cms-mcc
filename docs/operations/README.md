@@ -19,13 +19,13 @@ This guide describes the deployment safeguards prepared on `User/deployment-hard
 ## Decisions that remain open
 
 1. Reconcile this branch against the preserved local work before selecting a release commit.
-2. Implement the preview API isolation changes on an approved release branch, deploy a Vercel preview, and prove that it cannot reach production. Preview access protection is enabled, but the synthetic preview has not been deployed.
+2. Rebuild the Vercel preview after fixing the synthetic dashboard response. The prior preview confirmed the banner, noindex header, fail-closed `/api` routing, and no observed requests to Render, but the Finance Team dashboard crashed on missing synthetic finance data.
 3. Review the Render drift: live `MIGRATE_ON_START=true`, absent scheduler switches, and missing `/health/live` and `/health/ready`. Align the runtime flags with the code release; do not edit them in isolation.
 4. Compare the 132 release migration files with the 134 live `SequelizeMeta` entries and complete a restore rehearsal before any schema change.
 5. Establish the protected migration credential path. The GitHub `production` environment currently has no reviewers, branch restriction, secrets, or variables; the migration workflow cannot run as configured.
 6. Add required GitHub branch and environment protections. Current CI passes on `main`, but no branch protection rule exists.
 7. Verify Brevo and durable object storage before enabling dependent features. Email notifications and SMS are currently disabled; SMS automatic delivery remains disabled.
-8. Resolve or explicitly accept the remaining dependency advisories. Local suites and builds have passed; production migration/restore, real preview isolation, and TiDB migration-name reconciliation remain unverified.
+8. Review the 11 high Dependabot alerts still open on default `main`. The hardening candidate's backend and frontend trees show no high or critical findings, but the frontend retains five moderate production findings and backend development dependencies retain 21 moderate findings. Local suites and builds have passed; production migration/restore, a Vercel preview for the candidate, and TiDB migration-name reconciliation remain unverified.
 
 ## Service map
 
