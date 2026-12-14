@@ -6,11 +6,12 @@ This guide records the deployment safeguards prepared on User/deployment-hardeni
 
 - Deployment-hardening pull request [#39](https://github.com/PLWM-Manila-Central-Church/cms-mcc/pull/39) is open and remains a draft.
 - GitHub Actions run [#161](https://github.com/PLWM-Manila-Central-Church/cms-mcc/actions/runs/49182554046) passed on code commit 20e26d2fed36973c4919572d277c191129d4db7f. API tests, fresh database migrations, QR browser flow, frontend tests, and production build passed.
+- Documentation head ff44f13414e8cedf9c615ea55c3068dc324e9d3f also passed [run #162](https://github.com/PLWM-Manila-Central-Church/cms-mcc/actions/runs/49187370306).
 - Main branch protection is now enabled. Pull requests and up-to-date branches are required, with API tests, Fresh database migrations, and Frontend production build as required checks. Force pushes and branch deletion are blocked. The rule does not require an independent approving review, and administrator bypass remains available.
 - The primary Vercel cms-mcc project has Vite, cms-frontend, npm ci, npm run build, build output, and Node.js 24 settings. Preview deployment dpl_6AqwfTALUZURDc2epkEs4CD8LBfW is Ready for the current candidate.
 - The V2 project also has Node.js 24, but its existing preview for commit 20e26d2 was built before the runtime setting changed. The new primary-project preview supplies the current Node.js 24 build evidence.
 - On the current primary-project preview, the synthetic banner, Finance Team dashboard and totals, Giving categories, member serving group choices, finance form, and event draft form were checked. Both forms were closed without saving. A direct /api/unknown request returned PREVIEW_API_ROUTE_UNAVAILABLE.
-- Render remains on the old main commit. Its MCP connection currently requires reauthentication; the prior dashboard inspection found MIGRATE_ON_START=true, missing explicit scheduler flags, and no /health/live or /health/ready endpoints.
+- Render remains on commit 340fa0faf0d29421fc4fd3a473b6116f165c4bb5. Its dashboard shows 30 deployments and the latest auto-deploy eight days ago; the free instance can sleep when idle. Its MCP connection currently requires reauthentication. The dashboard shows MIGRATE_ON_START=true, missing explicit scheduler flags, and no /health/live or /health/ready endpoints.
 - TiDB production/main access remains unverified. The SQL Editor was labeled PREVIEW and had no selected database. The most recently observed backup retention was one day, with no restore rehearsal.
 - The original dirty local checkout remains intact. Its 176 pending entries include 52 unique paths relative to cached GitHub main. See [SOURCE-RECONCILIATION.md](./SOURCE-RECONCILIATION.md).
 

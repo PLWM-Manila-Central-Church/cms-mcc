@@ -8,10 +8,11 @@ This follow-up supersedes earlier statements in this snapshot about main branch 
 
 - GitHub main protection is enabled. Pull requests, branches up to date with main, and API tests, Fresh database migrations, and Frontend production build checks are required. Force pushes and branch deletion are blocked. An independent approval is not required, and administrator bypass remains available.
 - GitHub Actions run [#161](https://github.com/PLWM-Manila-Central-Church/cms-mcc/actions/runs/49182554046) passed on commit 20e26d2fed36973c4919572d277c191129d4db7f. Pull request #39 remains a draft.
+- Documentation-only head ff44f13414e8cedf9c615ea55c3068dc324e9d3f passed GitHub Actions [run #162](https://github.com/PLWM-Manila-Central-Church/cms-mcc/actions/runs/49187370306).
 - The primary Vercel cms-mcc project now uses Vite, Node.js 24, root cms-frontend, npm ci, npm run build, and build output. Production remains on commit 883ea76. A fresh preview for commit 20e26d2 is Ready as deployment dpl_6AqwfTALUZURDc2epkEs4CD8LBfW.
 - Vercel project plwm-mcc-v2 now has Node.js 24. Its Ready preview for commit 20e26d2 was built before the runtime setting changed, so it does not verify a Node.js 24 build.
 - The current primary-project preview showed the synthetic banner, Finance Team totals, Giving categories, Add Member group choices, and the finance and event forms. Both forms were closed without saving. Its direct /api/unknown response was PREVIEW_API_ROUTE_UNAVAILABLE. The final browser-network check and remaining role workflows are still open.
-- Render MCP currently requires reauthentication. The Render configuration facts below came from a same-day dashboard inspection and should be refreshed after reconnecting.
+- Render MCP currently requires reauthentication, although its logged-in dashboard remains available in the browser. The Deploys page showed 30 records and the latest auto-deploy eight days ago. The Free instance can sleep when idle; CPU and memory headroom is not exposed on this plan.
 
 ## Current state
 

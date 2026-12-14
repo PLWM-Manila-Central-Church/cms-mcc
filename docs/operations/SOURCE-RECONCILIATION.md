@@ -8,7 +8,7 @@ Read-only comparison collected on 2026-12-14. The original checkout was not modi
 |---|---|---|
 | Preserved local main checkout at C:/Users/mab dental/OneDrive/Desktop/Documents/cms-mcc | HEAD ee6209b2c069e23c6469dbb327d6bb14b8102836; 107 tracked entries modified and 69 untracked entries | Preserve in place. Review 52 unique paths before accepting any into a release. |
 | Cached GitHub main | 883ea76931858718f47db497bc8b897a374e3f17 | Version comparison baseline |
-| Deployment-hardening branch | 20e26d2fed36973c4919572d277c191129d4db7f | Current operations candidate; CI run #161 passed |
+| Deployment-hardening branch | Code candidate 20e26d2fed36973c4919572d277c191129d4db7f; documentation head ff44f13414e8cedf9c615ea55c3068dc324e9d3f | Code CI run #161 and documentation CI run #162 passed |
 | Separate revision-acceptance worktree | Previously recorded at the same base commit with eight V1 changes; a broken worktree reference was reported in the earlier audit | Keep separate. Recheck the live worktree, manifest its changes, and repair or retire the Git reference only after preservation. It was not imported into this branch. |
 
 ## Pending-entry breakdown
