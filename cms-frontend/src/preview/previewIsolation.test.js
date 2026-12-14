@@ -148,6 +148,49 @@ describe('synthetic preview isolation', () => {
     expect(response.data.data.members.some((member) => member.first_name === 'Local')).toBe(true);
   });
 
+  it('provides working synthetic member portal and ministry flows', async () => {
+    const schedule = await axiosInstance.get('/member-portal/schedule');
+    expect(schedule.data.data.assignments[0].Service.title).toBe('Sunday Worship Service');
+    expect(schedule.data.data.schedules).toEqual(expect.arrayContaining([
+      expect.objectContaining({ kind: 'practice' }),
+      expect.objectContaining({ kind: 'cleaning' }),
+    ]));
+
+    const engagement = await axiosInstance.get('/member-portal/engagement');
+    expect(engagement.data.data.activities[0].title).toBe('Year-end Fellowship');
+    await axiosInstance.post('/member-portal/activities/9707/rsvp', { response: 'yes', decline_reason: null });
+    await axiosInstance.post('/member-portal/messages', { body: 'Preview message' });
+    await axiosInstance.post('/member-portal/feedback', { category: 'prayer_request', message: 'Synthetic request' });
+    const refreshedEngagement = await axiosInstance.get('/member-portal/engagement');
+    expect(refreshedEngagement.data.data.activities[0].my_response).toBe('yes');
+    expect(refreshedEngagement.data.data.messages.at(-1).body).toBe('Preview message');
+    expect(refreshedEngagement.data.data.feedback.at(-1).message).toBe('Synthetic request');
+
+    const requestList = await axiosInstance.get('/services/substitutes/mine');
+    expect(requestList.data.data[0].assignment.Service.title).toBe('Sunday Worship Service');
+    const eligibleServices = await axiosInstance.get('/services/substitutes/eligible-services');
+    expect(eligibleServices.data.data).toEqual([expect.objectContaining({ id: 9502, title: 'Midweek Bible Study' })]);
+    await axiosInstance.post('/services/substitutes', { service_id: 9502, reason: 'Synthetic local request' });
+    expect((await axiosInstance.get('/services/substitutes/mine')).data.data).toHaveLength(2);
+
+    const invites = await axiosInstance.get('/member-portal/ministry-invites');
+    await axiosInstance.patch(`/events/invites/${invites.data.data[0].id}/respond`, { response_status: 'attending' });
+    expect((await axiosInstance.get('/member-portal/ministry-invites')).data.data[0].response_status).toBe('attending');
+  });
+
+  it('supports synthetic Bible reading and labels its QR image as non-scannable', async () => {
+    const bible = await axiosInstance.get('/member-portal/bible-reading', { params: { month: '2026-12' } });
+    expect(bible.data.data.days).toHaveLength(31);
+    expect(bible.data.data.days[0]).toMatchObject({ date: '2026-12-01', placeholder: false });
+
+    expect((await axiosInstance.get('/member-portal/attendance-qr')).data.data.available).toBe(false);
+    const issued = await axiosInstance.post('/member-portal/attendance-qr', {});
+    expect(issued.data.data).toMatchObject({ available: true, synthetic: true });
+    const image = await axiosInstance.get('/member-portal/attendance-qr/image.png', { responseType: 'blob' });
+    expect(image.data.type).toBe('image/svg+xml');
+    expect(await image.data.text()).toContain('Not a scannable attendance QR');
+  });
+
   it('rejects absolute requests to the production API', async () => {
     await expect(axiosInstance.get('https://plwm-mcc-api.onrender.com/api/auth/session')).rejects.toThrow(/same-origin/i);
     await expect(window.fetch('https://plwm-mcc-api.onrender.com/api/public/stats')).rejects.toThrow(/same-origin/i);

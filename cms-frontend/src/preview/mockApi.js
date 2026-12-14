@@ -88,12 +88,88 @@ const initialFixtures = () => ({
     { id: 602, name: 'Community Care', leader_name: 'Preview Leader', member_count: 8, position_count: 2, open_task_count: 1, status: 'Active' },
   ],
   notifications: [],
+  memberPortal: {
+    profile: {
+      id: 9001,
+      member_id_formatted: 'PREVIEW-MEM-01',
+      first_name: 'Preview',
+      last_name: 'Member',
+      email: 'preview.member@example.test',
+      phone: '+639170000901',
+      gender: 'Other',
+      status: 'Active',
+      join_date: '2026-01-04',
+      address: 'Synthetic preview address',
+      group: { id: 702, name: 'Young Adults Fellowship' },
+      cellGroup: { id: 701, name: 'Sample Cell Group' },
+    },
+    finance: [
+      {
+        id: 951,
+        member_id: 9001,
+        category: { id: 902, name: 'Tithes' },
+        transaction_date: '2026-12-13',
+        description: 'Synthetic member giving record',
+        receipt_number: 'PREVIEW-MEM-951',
+        type: 'income',
+        amount: 500,
+        attachments: [],
+      },
+    ],
+    registrations: {},
+    assignments: [{
+      id: 9701,
+      service_id: 9501,
+      Service: { id: 9501, title: 'Sunday Worship Service', service_date: '2026-12-20', service_time: '10:00', status: 'published' },
+      ministryRole: { id: 702, name: 'Welcome Team' },
+      confirmed: false,
+    }, {
+      id: 9711,
+      service_id: 9502,
+      Service: { id: 9502, title: 'Midweek Bible Study', service_date: '2026-12-22', service_time: '18:30', status: 'published' },
+      ministryRole: { id: 702, name: 'Welcome Team' },
+      confirmed: true,
+    }],
+    invites: [{
+      id: 9702,
+      Event: { id: 201, title: 'Sunday Worship Service', start_date: '2026-12-20', location: 'Manila Central Church' },
+      ministryRole: { id: 702, name: 'Welcome Team' },
+      response_status: 'pending',
+    }],
+    schedules: [
+      { id: 9703, kind: 'practice', date: '2026-12-18', title: 'Welcome Team Practice', ministry: 'Welcome Team', startTime: '17:30', endTime: '18:30', location: 'Fellowship Hall' },
+      { id: 9704, kind: 'cleaning', date: '2026-12-19', title: 'Sanctuary Preparation', ministry: 'Welcome Team', startTime: '09:00', location: 'Main Sanctuary' },
+    ],
+    attendance: [{ id: 9705, service_id: 9500, service_title: 'Sunday Worship Service', date: '2026-12-13', status: 'Present' }],
+    completedReadings: ['2026-12-01', '2026-12-02'],
+    announcements: [{ id: 9706, title: 'Welcome Team Gathering', body: 'Please meet in the fellowship hall before Sunday service.' }],
+    activities: [{ id: 9707, title: 'Year-end Fellowship', activity_date: '2026-12-27', start_time: '16:00', location: 'Fellowship Hall', my_response: null }],
+    messages: [{ id: 9708, direction: 'leader_to_member', body: 'Thank you for serving this Sunday.' }],
+    feedback: [],
+    substituteRequests: [{
+      id: 9709,
+      reason: 'Synthetic example request for preview review.',
+      status: 'pending',
+      created_at: '2026-12-12T08:00:00.000Z',
+      assignment: { service_id: 9501, Service: { title: 'Sunday Worship Service' } },
+      proposedSubstituteUser: null,
+    }],
+    substituteRequestSequence: 9710,
+    qrIssued: false,
+    serviceResponses: {},
+  },
 });
 
 const readFixtures = () => {
   try {
     const saved = JSON.parse(window.localStorage.getItem(STORAGE_KEY) || 'null');
-    return saved && typeof saved === 'object' ? { ...initialFixtures(), ...saved } : initialFixtures();
+    if (!saved || typeof saved !== 'object') return initialFixtures();
+    const defaults = initialFixtures();
+    return {
+      ...defaults,
+      ...saved,
+      memberPortal: { ...defaults.memberPortal, ...(saved.memberPortal || {}) },
+    };
   } catch {
     return initialFixtures();
   }
@@ -118,6 +194,7 @@ export const setSavedPreviewRole = (role) => {
 
 export const createPreviewUser = (roleName = getPreviewRole()) => ({
   id: 9001,
+  memberId: roleName === 'Member' ? 9001 : null,
   firstName: 'Preview',
   lastName: roleName === 'Member' ? 'Member' : 'Staff',
   name: `Preview ${roleName}`,
@@ -279,6 +356,275 @@ const buildDashboardStats = (fixtures) => {
   };
 };
 
+const memberPortalEvents = (fixtures, portal) => (fixtures.events || []).map((event) => {
+  const registration = portal.registrations?.[String(event.id)] || null;
+  const startDate = event.start_date || event.date || null;
+  const capacity = Number(event.capacity) || null;
+  const registrationCount = Number(event.registration_count ?? event.registrations_count ?? 0) + (registration ? 1 : 0);
+  const deadline = event.registration_deadline || '2099-12-31';
+  const deadlinePassed = deadline < new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
+  const category = event.category || (fixtures.eventCategories || []).find((item) => Number(item.id) === Number(event.category_id)) || null;
+
+  return {
+    ...event,
+    start_date: startDate,
+    end_date: event.end_date || startDate,
+    registration_deadline: deadline,
+    total_parking_slots: Number(event.total_parking_slots) || null,
+    category,
+    timing: 'upcoming',
+    registration_count: registrationCount,
+    is_registered: Boolean(registration),
+    my_registration_id: registration ? registration.id : null,
+    my_registered_at: registration ? registration.registered_at : null,
+    my_seat_number: registration?.seat_number ?? null,
+    my_parking_slot: registration?.parking_slot ?? null,
+    seat_reserved_count: registration?.seat_number ? 1 : 0,
+    parking_reserved_count: registration?.parking_slot ? 1 : 0,
+    can_register: !registration && !deadlinePassed && (!capacity || registrationCount < capacity),
+    can_cancel: Boolean(registration) && !deadlinePassed,
+    can_update_reservation: Boolean(registration) && !deadlinePassed,
+    deadline_passed: deadlinePassed,
+  };
+});
+
+function memberPortalResponse(method, path, body, query, fixtures) {
+  const portal = fixtures.memberPortal || initialFixtures().memberPortal;
+  const submitted = body && typeof body === 'object' && !(body instanceof FormData) ? body : {};
+  const now = new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Manila' });
+  const events = memberPortalEvents(fixtures, portal);
+
+  if (method === 'GET') {
+    if (path === 'member-portal/profile') return baseEnvelope(portal.profile);
+    if (path === 'member-portal/attendance') {
+      return baseEnvelope({
+        records: portal.attendance || [],
+        total: (portal.attendance || []).length,
+        attendanceRate: 0,
+        totalServices: 0,
+        attended: 0,
+      });
+    }
+    if (path === 'member-portal/attendance-qr/history') return baseEnvelope({ records: [] });
+    if (path === 'member-portal/attendance-qr') {
+      return baseEnvelope(portal.qrIssued
+        ? { available: true, version: 1, issued_at: '2026-12-14T00:00:00.000Z', synthetic: true }
+        : { available: false, synthetic: true });
+    }
+    if (path === 'member-portal/finance') {
+      const rows = portal.finance || [];
+      const dateFrom = query.get('date_from');
+      const dateTo = query.get('date_to');
+      const filtered = rows.filter((record) => (!dateFrom || record.transaction_date >= dateFrom)
+        && (!dateTo || record.transaction_date <= dateTo));
+      const page = Math.max(1, Number(query.get('page') || 1));
+      const limit = Math.max(1, Math.min(100, Number(query.get('limit') || 20)));
+      return baseEnvelope({
+        records: filtered.slice((page - 1) * limit, page * limit),
+        total: filtered.length,
+        page,
+        limit,
+        total_pages: Math.max(1, Math.ceil(filtered.length / limit)),
+        ytdTotal: rows.reduce((sum, record) => sum + Number(record.amount || 0), 0),
+      });
+    }
+    if (path === 'member-portal/events') return baseEnvelope(events);
+    if (path === 'member-portal/services') {
+      return baseEnvelope([{
+        id: 9501,
+        title: 'Sunday Worship Service',
+        service_date: '2026-12-20',
+        service_time: '10:00',
+        status: 'published',
+        capacity: 120,
+      }]);
+    }
+    if (path === 'member-portal/ministry-assignments') return baseEnvelope(portal.assignments || []);
+    if (path === 'member-portal/ministry-invites') return baseEnvelope(portal.invites || []);
+    if (path === 'member-portal/schedule') {
+      return baseEnvelope({
+        assignments: portal.assignments || [],
+        schedules: portal.schedules || [],
+        invites: portal.invites || [],
+      });
+    }
+    if (path === 'member-portal/memory-verse') {
+      return baseEnvelope({
+        group: portal.profile?.cellGroup?.name || 'Sample Cell Group',
+        upcomingSunday: '2026-12-20',
+        verse: { reference: 'Psalm 23:1', verse_text: 'The LORD is my shepherd; I shall not want.' },
+      });
+    }
+    if (path === 'member-portal/bible-reading') {
+      const month = query.get('month') || now.slice(0, 7);
+      const [year, monthNumber] = month.split('-').map(Number);
+      const monthLength = new Date(Date.UTC(year, monthNumber, 0)).getUTCDate();
+      const completed = (portal.completedReadings || []).filter((date) => date.startsWith(`${month}-`));
+      const days = Array.from({ length: monthLength }, (_, index) => {
+        const date = `${month}-${String(index + 1).padStart(2, '0')}`;
+        return {
+          date,
+          day: new Date(`${date}T00:00:00Z`).toLocaleDateString('en', { weekday: 'short', timeZone: 'UTC' }),
+          ot: `Psalm ${index + 1}`,
+          nt: `Mark ${index + 1}`,
+          ps: `Proverbs ${((index + 1) % 31) + 1}`,
+          placeholder: false,
+        };
+      });
+      return baseEnvelope({
+        month,
+        year,
+        today: now,
+        days,
+        completed: portal.completedReadings || [],
+        count: completed.length,
+        target: monthLength,
+        percent: Math.round((completed.length / monthLength) * 100),
+        year_target: 365,
+        year_completed: (portal.completedReadings || []).length,
+        proof: null,
+        memoryVerse: {
+          group: portal.profile?.cellGroup?.name || 'Sample Cell Group',
+          upcomingSunday: '2026-12-20',
+          verse: { reference: 'Psalm 23:1', verse_text: 'The LORD is my shepherd; I shall not want.' },
+        },
+      });
+    }
+    if (path === 'member-portal/engagement') {
+      return baseEnvelope({
+        ministry: { id: 702, name: 'Young Adults Fellowship' },
+        announcements: portal.announcements || [],
+        activities: portal.activities || [],
+        messages: portal.messages || [],
+        prayerRequests: portal.feedback || [],
+        feedback: portal.feedback || [],
+      });
+    }
+
+    const serviceMatch = path.match(/^member-portal\/services\/(\d+)$/);
+    if (serviceMatch) return baseEnvelope({
+      id: Number(serviceMatch[1]),
+      title: 'Sunday Worship Service',
+      service_date: '2026-12-20',
+      service_time: '10:00',
+      status: 'published',
+      responses: [],
+      member_response: null,
+    });
+    return baseEnvelope({ items: [], synthetic: true, message: 'No synthetic member portal fixture is registered for this route.' });
+  }
+
+  if (method === 'PUT' && path === 'member-portal/profile') {
+    portal.profile = { ...portal.profile, ...submitted };
+    fixtures.memberPortal = portal;
+    writeFixtures(fixtures);
+    return baseEnvelope(portal.profile);
+  }
+
+  if (method === 'POST' && path === 'member-portal/attendance-qr') {
+    portal.qrIssued = true;
+    fixtures.memberPortal = portal;
+    writeFixtures(fixtures);
+    return baseEnvelope({ available: true, version: 1, issued_at: '2026-12-14T00:00:00.000Z', synthetic: true });
+  }
+
+  const registerMatch = path.match(/^member-portal\/events\/(\d+)\/register$/);
+  const cancelMatch = path.match(/^member-portal\/events\/(\d+)\/register\/cancel$/);
+  const reservationMatch = path.match(/^member-portal\/events\/(\d+)\/reservation$/);
+  if (method === 'POST' && registerMatch) {
+    const eventId = registerMatch[1];
+    portal.registrations[eventId] = {
+      id: 9800 + Number(eventId),
+      registered_at: new Date().toISOString(),
+      seat_number: submitted.seat_number || null,
+      parking_slot: submitted.parking_slot || null,
+    };
+    fixtures.memberPortal = portal;
+    writeFixtures(fixtures);
+    return baseEnvelope({ ...portal.registrations[eventId], event_id: Number(eventId), synthetic: true });
+  }
+  if (method === 'POST' && cancelMatch) {
+    delete portal.registrations[cancelMatch[1]];
+    fixtures.memberPortal = portal;
+    writeFixtures(fixtures);
+    return baseEnvelope({ message: 'Preview registration cancelled. No production record was changed.', synthetic: true });
+  }
+  if (method === 'PATCH' && reservationMatch) {
+    const registration = portal.registrations[reservationMatch[1]];
+    if (registration) {
+      registration.seat_number = submitted.seat_number || null;
+      registration.parking_slot = submitted.parking_slot || null;
+      fixtures.memberPortal = portal;
+      writeFixtures(fixtures);
+    }
+    return baseEnvelope({ ...(registration || {}), synthetic: true });
+  }
+
+  const confirmMatch = path.match(/^member-portal\/ministry-assignments\/(\d+)\/confirm$/);
+  if (method === 'POST' && confirmMatch) {
+    portal.assignments = (portal.assignments || []).map((assignment) => Number(assignment.id) === Number(confirmMatch[1])
+      ? { ...assignment, confirmed: true }
+      : assignment);
+    fixtures.memberPortal = portal;
+    writeFixtures(fixtures);
+    return baseEnvelope({ message: 'Preview assignment confirmed.', synthetic: true });
+  }
+
+  const rsvpMatch = path.match(/^member-portal\/activities\/(\d+)\/rsvp$/);
+  if (method === 'POST' && rsvpMatch) {
+    portal.activities = (portal.activities || []).map((activity) => Number(activity.id) === Number(rsvpMatch[1])
+      ? { ...activity, my_response: submitted.response, my_decline_reason: submitted.decline_reason || null }
+      : activity);
+    fixtures.memberPortal = portal;
+    writeFixtures(fixtures);
+    return baseEnvelope({ response: submitted.response, synthetic: true });
+  }
+
+  if (method === 'POST' && path === 'member-portal/feedback') {
+    portal.feedback = [...(portal.feedback || []), {
+      id: Date.now(),
+      category: submitted.category || 'prayer_request',
+      subject: submitted.subject || '',
+      message: submitted.message || '',
+      status: 'submitted',
+      created_at: new Date().toISOString(),
+    }];
+    fixtures.memberPortal = portal;
+    writeFixtures(fixtures);
+    return baseEnvelope(portal.feedback[portal.feedback.length - 1]);
+  }
+
+  if (method === 'POST' && path === 'member-portal/messages') {
+    const message = { id: Date.now(), direction: 'member_to_leader', body: submitted.body || '', created_at: new Date().toISOString() };
+    portal.messages = [...(portal.messages || []), message];
+    fixtures.memberPortal = portal;
+    writeFixtures(fixtures);
+    return baseEnvelope(message);
+  }
+
+  const readingMatch = path.match(/^member-portal\/bible-reading\/(\d{4}-\d{2}-\d{2})$/);
+  if (readingMatch && ['POST', 'PUT'].includes(method)) {
+    const date = readingMatch[1];
+    const current = new Set(portal.completedReadings || []);
+    const completed = method === 'POST' ? !current.has(date) : Boolean(submitted.completed);
+    if (completed) current.add(date); else current.delete(date);
+    portal.completedReadings = [...current];
+    fixtures.memberPortal = portal;
+    writeFixtures(fixtures);
+    return baseEnvelope({ completed, year_target: 0, year_completed: current.size, proof: null, synthetic: true });
+  }
+
+  const serviceResponseMatch = path.match(/^member-portal\/services\/(\d+)\/respond$/);
+  if (method === 'POST' && serviceResponseMatch) {
+    portal.serviceResponses[serviceResponseMatch[1]] = submitted;
+    fixtures.memberPortal = portal;
+    writeFixtures(fixtures);
+    return baseEnvelope({ ...submitted, synthetic: true });
+  }
+
+  return baseEnvelope({ message: 'Simulated in preview. No email, SMS, upload, or production record was changed.', synthetic: true });
+}
+
 function syntheticResponse(method, path, body = null, query = new URLSearchParams()) {
   const fixtures = readFixtures();
   const lower = path.toLowerCase();
@@ -293,6 +639,57 @@ function syntheticResponse(method, path, body = null, query = new URLSearchParam
   });
   if (lower === 'public/content') return baseEnvelope(publicContent);
   if (lower === 'public/media') return baseEnvelope({ channels: {} });
+  if (lower.startsWith('member-portal/')) return memberPortalResponse(method, lower, body, query, fixtures);
+  if (lower.startsWith('services/substitutes')) {
+    const portal = fixtures.memberPortal || initialFixtures().memberPortal;
+    if (method === 'GET' && lower === 'services/substitutes/mine') return baseEnvelope(portal.substituteRequests || []);
+    if (method === 'GET' && lower === 'services/substitutes/eligible-services') {
+      const pendingServiceIds = new Set((portal.substituteRequests || [])
+        .filter((request) => request.status === 'pending')
+        .map((request) => Number(request.assignment?.service_id)));
+      const eligible = [
+        { id: 9501, title: 'Sunday Worship Service', service_date: '2026-12-20', service_time: '10:00', status: 'published' },
+        { id: 9502, title: 'Midweek Bible Study', service_date: '2026-12-22', service_time: '18:30', status: 'published' },
+      ].filter((service) => !pendingServiceIds.has(service.id));
+      return baseEnvelope(eligible);
+    }
+    if (method === 'GET' && lower === 'services/substitutes/replacements') {
+      const search = String(query.get('q') || '').trim().toLowerCase();
+      const candidates = [
+        { id: 9101, first_name: 'Ari', last_name: 'Preview', email: 'ari.preview@example.test', status: 'Active' },
+        { id: 9102, first_name: 'Sam', last_name: 'Synthetic', email: 'sam.synthetic@example.test', status: 'Active' },
+      ];
+      return baseEnvelope(candidates.filter((member) => `${member.first_name} ${member.last_name}`.toLowerCase().includes(search)));
+    }
+    if (method === 'POST' && lower === 'services/substitutes') {
+      const request = {
+        id: portal.substituteRequestSequence || 9710,
+        reason: body?.reason || 'Synthetic preview request.',
+        status: 'pending',
+        created_at: new Date().toISOString(),
+        assignment: { service_id: Number(body?.service_id) || 9501, Service: { title: 'Sunday Worship Service' } },
+        proposedSubstituteUser: body?.proposed_member_id
+          ? { member: { first_name: 'Ari', last_name: 'Preview' } }
+          : null,
+      };
+      portal.substituteRequestSequence = request.id + 1;
+      portal.substituteRequests = [...(portal.substituteRequests || []), request];
+      fixtures.memberPortal = portal;
+      writeFixtures(fixtures);
+      return baseEnvelope(request);
+    }
+    return baseEnvelope([]);
+  }
+  const inviteResponse = lower.match(/^events\/invites\/(\d+)\/respond$/);
+  if (method === 'PATCH' && inviteResponse) {
+    const portal = fixtures.memberPortal || initialFixtures().memberPortal;
+    portal.invites = (portal.invites || []).map((invite) => Number(invite.id) === Number(inviteResponse[1])
+      ? { ...invite, response_status: body?.response_status || 'responded' }
+      : invite);
+    fixtures.memberPortal = portal;
+    writeFixtures(fixtures);
+    return baseEnvelope({ response_status: body?.response_status, synthetic: true });
+  }
   if (lower.startsWith('dashboard')) return baseEnvelope(buildDashboardStats(fixtures));
   if (method === 'GET' && lower === 'events/categories') return baseEnvelope(fixtures.eventCategories);
   if (method === 'GET' && lower === 'finance/categories') return baseEnvelope(fixtures.financeCategories);
@@ -454,10 +851,12 @@ const axiosAdapter = async (config) => {
     try { body = JSON.parse(body); } catch { body = {}; }
   }
   const result = syntheticResponse(method, location.path, body, location.query);
+  const previewQr = location.path === 'member-portal/attendance-qr/image.png';
+  const qrSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="320" viewBox="0 0 320 320"><rect width="320" height="320" rx="18" fill="#f8fafc"/><rect x="18" y="18" width="284" height="284" rx="12" fill="#fff" stroke="#cbd5e1" stroke-width="4"/><text x="160" y="135" text-anchor="middle" font-family="Arial,sans-serif" font-size="24" font-weight="700" fill="#005599">SYNTHETIC</text><text x="160" y="173" text-anchor="middle" font-family="Arial,sans-serif" font-size="18" fill="#334155">PREVIEW ONLY</text><text x="160" y="215" text-anchor="middle" font-family="Arial,sans-serif" font-size="14" fill="#64748b">Not a scannable attendance QR</text></svg>';
   const data = config.responseType === 'blob'
-    ? new Blob([JSON.stringify(result)], { type: 'application/json' })
+    ? new Blob([previewQr ? qrSvg : JSON.stringify(result)], { type: previewQr ? 'image/svg+xml' : 'application/json' })
     : JSON.stringify(result);
-  return { data, status: 200, statusText: 'OK', headers: { 'content-type': 'application/json' }, config, request: null };
+  return { data, status: 200, statusText: 'OK', headers: { 'content-type': previewQr ? 'image/svg+xml' : 'application/json' }, config, request: null };
 };
 
 export const enablePreviewApi = () => {

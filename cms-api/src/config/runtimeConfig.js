@@ -59,7 +59,11 @@ function validateRuntimeConfig(env = process.env, { production = env.NODE_ENV ==
     if (Number(process.versions.node.split(".")[0]) !== 24) fail("Node.js runtime", "must run Node.js 24.x");
     else add("Node.js runtime", "PASS", "Node.js 24.x");
     if (env.NODE_ENV !== "production") fail("NODE_ENV", "must be production for this validation");
-    ["DB_HOST", "DB_NAME", "DB_USER", "DB_PASSWORD"].forEach((name) => required(name));
+    ["DB_HOST", "DB_NAME", "DB_PASSWORD"].forEach((name) => required(name));
+    const databaseUser = String(env.DB_USER || "").trim();
+    if (!databaseUser) required("DB_USER");
+    else if (/(?:^|\.)root$/i.test(databaseUser)) fail("DB_USER", "must be a dedicated application account, not the TiDB root account");
+    else add("DB_USER", "PASS", "dedicated application account configured");
     const port = Number(env.DB_PORT);
     if (!Number.isInteger(port) || port < 1 || port > 65535) fail("DB_PORT", "must be a valid TCP port");
     else add("DB_PORT", "PASS", "valid TCP port");

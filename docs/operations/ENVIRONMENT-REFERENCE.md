@@ -9,6 +9,7 @@ The source-level validation contract is `cms-api/src/config/runtimeConfig.js`. T
 | `NODE_ENV` | Required in production | Must be `production`. |
 | `PORT` | Platform supplied | Render assigns the listening port; do not hardcode it in the dashboard. |
 | `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD` | Required in production | Use the TiDB application account and the production database. |
+| `MIGRATION_DB_USER`, `MIGRATION_DB_PASSWORD` | Protected production migration workflow only | Separate schema-scoped migration account; never set these on the Render runtime. The workflow rejects TiDB root-like accounts. |
 | `DB_SSL` | Required `true` in production | TiDB traffic must use certificate-verified TLS. |
 | `DB_CA_PATH` | Conditional | File path to an explicitly required CA certificate. Do not store certificate contents as a path. |
 | `JWT_SECRET`, `REFRESH_TOKEN_SECRET` | Required in production | Separate secrets, each at least 32 characters. Rotation invalidates current sessions. |

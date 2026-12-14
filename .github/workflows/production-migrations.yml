@@ -61,7 +61,7 @@ jobs:
           DB_HOST: ${{ secrets.DB_HOST }}
           DB_PORT: ${{ secrets.DB_PORT }}
           DB_NAME: ${{ secrets.DB_NAME }}
-          DB_USER: ${{ secrets.DB_USER }}
-          DB_PASSWORD: ${{ secrets.DB_PASSWORD }}
+          MIGRATION_DB_USER: ${{ secrets.MIGRATION_DB_USER }}
+          MIGRATION_DB_PASSWORD: ${{ secrets.MIGRATION_DB_PASSWORD }}
           DB_SSL: ${{ vars.DB_SSL }}
           PRODUCTION_BACKUP_REFERENCE: ${{ inputs.backup_reference }}

@@ -50,6 +50,14 @@ describe("runtime configuration contract", () => {
     expect(result.errors).toEqual(expect.arrayContaining(["ARCHIVE_RETENTION_ENABLED", "MIGRATE_ON_START", "DB_SSL"]));
   });
 
+  it("rejects the TiDB root account for the runtime API", () => {
+    const env = validProductionEnvironment();
+    env.DB_USER = "clusterprefix.root";
+    const result = validateRuntimeConfig(env, { production: true });
+    expect(result.errors).toContain("DB_USER");
+    expect(result.checks.find(({ name, status }) => name === "DB_USER" && status === "FAIL")).toBeDefined();
+  });
+
   it("rejects partial object storage settings", () => {
     const env = validProductionEnvironment();
     delete env.S3_SECRET_KEY;

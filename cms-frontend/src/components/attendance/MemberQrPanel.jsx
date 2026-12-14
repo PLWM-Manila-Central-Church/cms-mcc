@@ -111,11 +111,12 @@ export default function MemberQrPanel({ language = 'en', buttonStyle }) {
                 {state?.available && imageUrl && (
                   <>
                     <div className="qr-print-area">
-                      <img className="qr-member-qr" src={imageUrl} alt="Your fixed member attendance QR code" />
+                      <img className="qr-member-qr" src={imageUrl} alt={state.synthetic ? 'Synthetic preview placeholder, not a scannable attendance QR' : 'Your fixed member attendance QR code'} />
                     </div>
+                    {state.synthetic && <p className="qr-scanner-footnote">Synthetic preview only. This image cannot be used to check in.</p>}
                     {state.issued_at && <p className="qr-scanner-footnote">{text.issued}: {new Date(state.issued_at).toLocaleDateString()}</p>}
                     <div className="qr-action-row">
-                      <a className="qr-secondary-button" href={imageUrl} download="mcc-member-qr.png">{text.download}</a>
+                      <a className="qr-secondary-button" href={imageUrl} download={state.synthetic ? 'mcc-preview-qr.svg' : 'mcc-member-qr.png'}>{state.synthetic ? 'Download preview image' : text.download}</a>
                       <button type="button" className="qr-secondary-button" onClick={() => window.print()}>{text.print}</button>
                     </div>
                   </>

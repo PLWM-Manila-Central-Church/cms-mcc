@@ -12,11 +12,11 @@ No release from `User/deployment-hardening` has been deployed to production.
 | Operator/reviewer | Not recorded in this audit |
 | Render deployment ID | `dep-dc9t1gsipgvc739nifs0` |
 | Vercel deployment ID | `1MoAa8tW8VKEFxJLS1ueYnNMEpxD` |
-| TiDB migration state | SQL Editor was in `PREVIEW` context; earlier 134-row `SequelizeMeta` count is not production/main evidence. Exact production migration names remain unverified. |
-| Backup/recovery reference | Latest observed backup succeeded 2026-12-14 02:00 Asia/Manila, with one-day retention; restore not rehearsed |
+| TiDB migration state | TiDB Connect dialog selected PLWM-MCC branch `main`, database `church_cms`; read-only metadata returned 108 tables and 134 distinct `SequelizeMeta` names. All 132 candidate migrations are recorded. The two ledger-only filenames and matching DDL-history evidence are documented in `DATABASE-MIGRATIONS.md`; original migration sources remain unavailable. |
+| Backup/recovery reference | TiDB settings showed a daily schedule with 30-day retention, but the latest listed backup expired one day after creation. Effective retention needs owner confirmation; restore was not rehearsed. |
 | Configuration changes (names only) | None made |
 | Required checks | Existing `main` CI run #153 passed; no production release checks were run for this audit |
-| Known limitations | Render `/health/live` and `/health/ready` return 404; startup migration flag is true; protected GitHub migration environment is not configured |
+| Known limitations | Render `/health/live` and `/health/ready` return 404; `MIGRATE_ON_START=true`; the GitHub production environment has no reviewer, branch restriction or separate migration credentials; the runtime DB user is cluster root; a later direct `/health` retry timed out and Render returned no matching request logs/HTTP metric samples for Dec 13–14 |
 | Rollback targets | Previous Render/Vercel deployment identifiers should be re-confirmed immediately before an actual release |
 | Outcome and monitoring notes | Read-only verification only; no production write or deployment |
 

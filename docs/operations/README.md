@@ -10,12 +10,14 @@ This guide records the deployment safeguards prepared on User/deployment-hardeni
 - Main branch protection is now enabled. Pull requests and up-to-date branches are required, with API tests, Fresh database migrations, and Frontend production build as required checks. Force pushes and branch deletion are blocked. The rule does not require an independent approving review, and administrator bypass remains available.
 - The primary Vercel cms-mcc project has Vite, cms-frontend, npm ci, npm run build, build output, and Node.js 24 settings. Preview deployment dpl_6AqwfTALUZURDc2epkEs4CD8LBfW is Ready for the current candidate.
 - The V2 project also has Node.js 24, but its existing preview for commit 20e26d2 was built before the runtime setting changed. The new primary-project preview supplies the current Node.js 24 build evidence.
-- On the current primary-project preview, the synthetic banner, Finance Team dashboard and totals, Giving categories, member serving group choices, finance form, and event draft form were checked. Both forms were closed without saving. A direct /api/unknown request returned PREVIEW_API_ROUTE_UNAVAILABLE.
-- Render remains on commit 340fa0faf0d29421fc4fd3a473b6116f165c4bb5. Its dashboard shows 30 deployments and the latest auto-deploy eight days ago; the free instance can sleep when idle. Its MCP connection currently requires reauthentication. The dashboard shows MIGRATE_ON_START=true, missing explicit scheduler flags, and no /health/live or /health/ready endpoints.
-- TiDB production/main access remains unverified. The SQL Editor was labeled PREVIEW and had no selected database. The most recently observed backup retention was one day, with no restore rehearsal.
+- On the current primary-project preview, the synthetic banner, Finance Team dashboard and totals, Giving categories, member serving group choices, finance form, and event draft form were checked. Both forms were closed without saving. A direct /api/unknown request returned PREVIEW_API_ROUTE_UNAVAILABLE. The isolated local preview now also renders the Member portal, ministry schedule, announcements, and substitute-request history with synthetic records; its RSVP mutation stays in browser-local data. A fresh Vercel deployment of the latest candidate and final request-network review remain open.
+- Render's PLWM workspace and `plwm-mcc-api` dashboard were accessible during the 2026-12-14 follow-up. The service remains on commit `340fa0faf0d29421fc4fd3a473b6116f165c4bb5`. An earlier `/health` request returned `status=ok` and `db=connected`; a later direct retry timed out. The latest Render query found no `/health` request logs or HTTP metric samples for Dec 13–14, so current availability needs a fresh check. Masked Render settings still match the PLWM-MCC TiDB `main` connection. `MIGRATE_ON_START=true`, the absent explicit scheduler flags, and missing `/health/live` and `/health/ready` remain deployment blockers or follow-up work.
+- The Render application database account is the TiDB cluster `root` account. Read-only grant inspection showed global privileges including `SUPER`, user/role administration, and grant option. This is a P1 release blocker. The hardening branch now rejects this account for runtime use and requires separate migration credentials.
+- TiDB `main` has 108 tables and 134 distinct `SequelizeMeta` names. All 132 release-baseline migrations are recorded; the only ledger-only names are `20261001000001-align-inventory-request-schema.js` and `20261001000002-align-member-status-history-enum.js`. Their exact source files were absent from all 13 visible GitHub branches and local checkouts. Read-only TiDB DDL job history corroborates the apparent schema intent. The inventory model declares `idx_ir_requester_status`; this hardening branch adds a forward-only idempotent migration to ensure that index on clean installs and skip DDL where it already exists. It is pending on production; no production migration ran.
+- TiDB backup settings showed a daily schedule with 30-day retention, while the latest listed backup showed an expiry one day after its creation. Treat that discrepancy as unresolved until the TiDB owner confirms the effective retention. No restore rehearsal has been performed.
 - The original dirty local checkout remains intact. Its 176 pending entries include 52 unique paths relative to cached GitHub main. See [SOURCE-RECONCILIATION.md](./SOURCE-RECONCILIATION.md).
 
-The release assessment remains **Blocked** because production TiDB state and recovery, protected migration credentials, Render alignment, and full candidate preview workflows are not verified.
+The release assessment remains **Blocked** because the production database account is over-privileged, backup retention evidence conflicts, restore recovery is unrehearsed, the protected migration environment lacks separate migration credentials, local revisions remain unreconciled, and preview coverage is incomplete.
 
 ## Implemented candidate safeguards
 
@@ -33,13 +35,13 @@ The release assessment remains **Blocked** because production TiDB state and rec
 ## Remaining P1 release gates
 
 1. Reconcile and preserve all local-only revisions before selecting a final release commit. The exact-path breakdown is in SOURCE-RECONCILIATION.md.
-2. Complete the remaining role/form workflows and final browser-network inspection on the primary cms-mcc preview. The exact candidate was built under Node.js 24 and selected synthetic pages and forms have been checked.
-3. Reauthenticate Render MCP or use its dashboard to reconfirm runtime settings, deployment history, environment names, and the current service commit. Do not change production settings before the code release is approved.
-4. Obtain an authorized read-only TiDB production/main connection and compare exact schema and migration names.
-5. Verify backup retention and rehearse restoration in an isolated environment before any production schema change.
-6. Configure GitHub production environment reviewers, main-only deployment restriction, and an approved migration credential path. The branch protection rule now exists, but the production environment remains unconfigured.
+2. Verify the fresh Vercel preview of the latest candidate, remaining staff role workflows, and final browser-network isolation. Local Member portal preview workflows are now covered; the exact latest candidate is not yet deployed to a Vercel preview.
+3. Replace the Render application's TiDB root account with a schema-scoped runtime account before releasing the hardening branch; the new configuration validator intentionally blocks the current account.
+4. Review the owner-facing record for the two historical TiDB-only migration entries. Their DDL intent is corroborated by DDL history, but the original source bodies are absent. The candidate contains a new forward-only index migration; run it only after the protected migration credential, backup, and release gates are satisfied.
+5. Resolve the TiDB backup retention discrepancy and rehearse restoration in an isolated environment before any production schema change.
+6. Configure GitHub production environment reviewers, main-only deployment restriction, and separate `MIGRATION_DB_USER` / `MIGRATION_DB_PASSWORD` credentials. The production environment remains unconfigured.
 7. Review main's open Dependabot alerts and verify each enabled Brevo, object storage, and YouTube integration.
-8. Reconcile the separate revision-acceptance worktree and its V1-only changes; it was not merged into the hardening branch.
+8. Reconcile the original dirty checkout and the separate revision-acceptance worktree; neither was imported into the hardening branch.
 
 ## Service map
 

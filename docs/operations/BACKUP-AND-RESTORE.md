@@ -1,6 +1,13 @@
 # Backup and restore
 
-TiDB access and the active service tier were not available for read-only verification. Backup availability, retention, point-in-time recovery, and restore duration must be confirmed in the TiDB control plane before a production schema change.
+Read-only TiDB control-plane access is available for the PLWM-MCC Starter cluster. The backup page shows a successful backup, but the displayed snapshot expiry conflicts with the retention setting. Restore capability and duration remain unverified and must be rehearsed in isolation before a production schema change.
+
+## Current TiDB evidence (2026-12-14)
+
+- A backup completed successfully at `2026-12-13 18:00:30 UTC` and the listed snapshot expires at `2026-12-14 18:00:30 UTC`.
+- Backup settings show daily backups at `00:00 UTC` and `30 Day(s)` retention, with the next backup scheduled for `2026-12-15 00:00 UTC`.
+- The listed snapshot expires one day after creation despite the 30-day retention setting. Confirm the effective policy with the TiDB owner; do not assume the settings dialog proves the listed restore point will remain available for 30 days.
+- No restore rehearsal has been observed. The 24-hour RPO and four-hour RTO remain unverified targets.
 
 ## Evidence to record
 

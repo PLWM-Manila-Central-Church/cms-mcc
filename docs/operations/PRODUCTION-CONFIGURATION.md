@@ -8,7 +8,7 @@ The main branch protection rule is now enabled and requires pull requests, an up
 
 The Vercel cms-mcc project metadata is now set to Vite and Node.js 24 with the cms-frontend root, npm ci install, npm run build command, and build output. This project-settings update did not deploy or promote production. Its latest preview is older than the current hardening commit.
 
-The latest Render MCP call requires reauthentication. Earlier same-day dashboard evidence still shows production on the old backend and MIGRATE_ON_START=true. Refresh that evidence before a release.
+The PLWM Render workspace and service were rechecked on 2026-12-14 through the authenticated connector. The live service remains on the existing backend and `MIGRATE_ON_START=true`. A fresh read-only `/health` request returned HTTP 200 with `status=ok` and `db=connected`, verifying current Render-to-TiDB connectivity. Render request logs and HTTP metrics still returned no sample for the direct probe. The Render host, database, port, TLS, and account identity match the TiDB `PLWM-MCC` main-branch connection. No production setting was changed.
 
 ## Render backend
 
@@ -17,7 +17,7 @@ Compare the live `plwm-mcc-api` service against `render.yaml` before changing va
 - Repository `PLWM-Manila-Central-Church/cms-mcc`, branch `main`, root `cms-api`.
 - Node.js 24.x, `npm ci`, `npm start`.
 - Readiness check `/health/ready`.
-- TiDB TLS enabled with a dedicated application account.
+- TiDB TLS enabled with a dedicated, schema-scoped application account. The live Render service currently uses the TiDB cluster `root` account, which has global `SUPER`, user/role administration, and grant option. This is a P1 blocker; the hardening runtime configuration rejects root-like accounts.
 - `MIGRATE_ON_START=false`.
 - Scheduler states explicitly set. Current manifest preserves the existing outreach, archive-retention, and inventory-reminder behavior with `true`.
 - Email notification delivery explicitly `false` until delivery tests pass; Brevo remains required for account recovery and activation.
@@ -26,11 +26,11 @@ Compare the live `plwm-mcc-api` service against `render.yaml` before changing va
 - YouTube and S3 credentials stored as provider secrets. S3 is all-or-none; absent S3 means uploads remain unavailable.
 - Generated JWT, refresh, and metrics tokens are kept private. JWT and refresh secrets must be separate.
 
-Read-only dashboard verification on 2026-12-14 confirmed the service is on `main` at `340fa0faf0d29421fc4fd3a473b6116f165c4bb5`, with the Free plan and the expected repository/root. `/health` returned 200 and reported the database connected. `/health/live` and `/health/ready` are not deployed yet; both returned 404. Do not switch Render's health check path until a backend release supplies the new endpoints.
+Read-only dashboard verification on 2026-12-14 confirmed the service is on `main` at `340fa0faf0d29421fc4fd3a473b6116f165c4bb5`, with the Free plan and the expected repository/root. `/health` returned `status=ok` and `db=connected`; its response included an uptime of about 56 seconds after waking. The masked Render host, database, port, TLS setting, and account identity matched the TiDB PLWM-MCC main connection. `/health/live` and `/health/ready` are not deployed yet; both returned 404. Do not switch Render's health check path until a backend release supplies the new endpoints.
 
 Safe runtime flags observed: `NODE_ENV=production`, `DB_SSL=true`, `MIGRATE_ON_START=true`, email notification delivery `false`, SMS delivery `false`, and automatic SMS opt-in policy `false`. Secret values remained masked. `MIGRATE_ON_START=true` conflicts with the controlled-migration target. Change it only in the release that introduces and verifies the replacement migration procedure.
 
-The Render variable list does not contain the three explicit scheduler switches required by this branch, or `LOG_LEVEL` and `DB_CA_PATH`. The live code does not yet consume the new scheduler contract. Add the switches when deploying the matching code, with reviewed enablement values. `DB_CA_PATH` remains conditional on the TiDB certificate chain.
+The Render variable list does not contain the three explicit scheduler switches or `SMS_AUTOMATIC_DELIVERY_ENABLED`, which the candidate requires as explicit booleans. The live code does not yet consume the new scheduler contract. Add the switches when deploying the matching code, with reviewed enablement values. `DB_CA_PATH` remains conditional on the TiDB certificate chain; `LOG_LEVEL` has a safe application default.
 
 ## Vercel frontend
 
