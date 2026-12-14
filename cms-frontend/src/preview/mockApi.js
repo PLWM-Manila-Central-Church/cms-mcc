@@ -53,8 +53,28 @@ const initialFixtures = () => ({
     { id: 401, name: 'Wireless Microphone', category: 'Audio', quantity: 8, available_quantity: 5, status: 'available' },
     { id: 402, name: 'Folding Chair', category: 'Furniture', quantity: 80, available_quantity: 74, status: 'available' },
   ],
+  financeCategories: [
+    { id: 901, name: 'Offering', category_type: 'income', is_active: true },
+    { id: 902, name: 'Tithes', category_type: 'income', is_active: true },
+    { id: 903, name: 'Missions', category_type: 'income', is_active: true },
+  ],
   finance: [
-    { id: 501, transaction_date: '2026-12-13', description: 'Sunday offering (synthetic)', type: 'income', amount: 12500, status: 'posted' },
+    {
+      id: 501,
+      member_id: 101,
+      Member: { id: 101, first_name: 'Maya', last_name: 'Sample' },
+      is_anonymous: false,
+      category_id: 901,
+      category: { id: 901, name: 'Offering' },
+      transaction_date: '2026-12-13',
+      description: 'Sunday offering (synthetic)',
+      receipt_number: 'PREVIEW-501',
+      payment_method: 'cash',
+      type: 'income',
+      amount: 12500,
+      status: 'posted',
+      attachments: [],
+    },
     { id: 502, transaction_date: '2026-12-12', description: 'Fellowship supplies (synthetic)', type: 'expense', amount: 1800, status: 'approved' },
   ],
   ministries: [
@@ -122,6 +142,13 @@ const normalizePath = (configOrUrl) => {
     ? raw
     : `${base.replace(/\/+$/, '')}/${raw.replace(/^\/+/, '')}`;
   const url = new URL(combined || '/', window.location.origin);
+  const params = typeof configOrUrl === 'string' ? null : configOrUrl?.params;
+  if (params && typeof params === 'object') {
+    Object.entries(params).forEach(([key, value]) => {
+      if (value === undefined || value === null) return;
+      url.searchParams.set(key, String(value));
+    });
+  }
   if (url.origin !== window.location.origin || !url.pathname.startsWith('/api/')) {
     throw new Error('Preview requests are limited to same-origin /api routes.');
   }
@@ -268,6 +295,36 @@ function syntheticResponse(method, path, body = null, query = new URLSearchParam
   if (lower === 'public/media') return baseEnvelope({ channels: {} });
   if (lower.startsWith('dashboard')) return baseEnvelope(buildDashboardStats(fixtures));
   if (method === 'GET' && lower === 'events/categories') return baseEnvelope(fixtures.eventCategories);
+  if (method === 'GET' && lower === 'finance/categories') return baseEnvelope(fixtures.financeCategories);
+  if (method === 'GET' && lower === 'finance/summary') {
+    const totals = new Map();
+    fixtures.finance.filter((record) => record.type === 'income').forEach((record) => {
+      const category = fixtures.financeCategories.find((entry) => Number(entry.id) === Number(record.category_id));
+      if (!category) return;
+      const current = totals.get(category.id) || { category, total_amount: 0, count: 0 };
+      current.total_amount += Number(record.amount || 0);
+      current.count += 1;
+      totals.set(category.id, current);
+    });
+    return baseEnvelope([...totals.values()].map((row) => ({
+      category_id: row.category.id,
+      category: { id: row.category.id, name: row.category.name },
+      total_amount: row.total_amount,
+      count: row.count,
+    })));
+  }
+  if (method === 'GET' && lower === 'finance/members/search') {
+    const search = String(query.get('q') || '').trim().toLowerCase();
+    const limit = Math.max(1, Math.min(20, Number(query.get('limit') || 6)));
+    const members = fixtures.members.filter((member) => {
+      const name = `${member.first_name || ''} ${member.last_name || ''}`.toLowerCase();
+      return !search || name.includes(search) || String(member.email || '').toLowerCase().includes(search);
+    });
+    return baseEnvelope(members.slice(0, limit));
+  }
+  if (method === 'GET' && lower === 'ministry/roles') {
+    return baseEnvelope(fixtures.groups.map(({ id, name, status }) => ({ id, name, status, category: 'Service Team' })));
+  }
   if (method === 'GET' && lower === 'members/dropdowns/groups') return baseEnvelope(fixtures.ministries);
   if (method === 'GET' && lower === 'members/dropdowns/cell-groups') return baseEnvelope(fixtures.cellgroups);
   if (lower === 'events/my-assignments') {
@@ -323,6 +380,32 @@ function syntheticResponse(method, path, body = null, query = new URLSearchParam
         total: filtered.length,
         total_pages: Math.max(1, Math.ceil(filtered.length / limit)),
         status_counts: statusCounts,
+      });
+    }
+    if (lower === 'finance') {
+      const page = Math.max(1, Number(query.get('page') || 1));
+      const limit = Math.max(1, Math.min(100, Number(query.get('limit') || 20)));
+      const categoryId = query.get('category_id');
+      const dateFrom = query.get('date_from');
+      const dateTo = query.get('date_to');
+      const search = query.get('search')?.toLowerCase();
+      const filtered = fixtures.finance
+        .filter((record) => record.type === 'income')
+        .filter((record) => (!categoryId || String(record.category_id) === categoryId)
+          && (!dateFrom || record.transaction_date >= dateFrom)
+          && (!dateTo || record.transaction_date <= dateTo)
+          && (!search || JSON.stringify(record).toLowerCase().includes(search)))
+        .sort((left, right) => String(right.transaction_date || '').localeCompare(String(left.transaction_date || '')));
+      const records = filtered.slice((page - 1) * limit, page * limit).map((record) => ({
+        ...record,
+        category: record.category || fixtures.financeCategories.find((category) => Number(category.id) === Number(record.category_id)) || null,
+        Member: record.Member || fixtures.members.find((member) => Number(member.id) === Number(record.member_id)) || null,
+        attachments: record.attachments || [],
+      }));
+      return baseEnvelope({
+        records,
+        total: filtered.length,
+        total_pages: Math.ceil(filtered.length / limit),
       });
     }
     if (segments.length > 1 && /^\d+$/.test(segments[1])) {

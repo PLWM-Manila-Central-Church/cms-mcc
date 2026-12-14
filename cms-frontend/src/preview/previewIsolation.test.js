@@ -91,6 +91,40 @@ describe('synthetic preview isolation', () => {
     ]);
   });
 
+  it('returns distinct serving-team roles for member assignment', async () => {
+    const servingRoles = await axiosInstance.get('/ministry/roles');
+
+    expect(servingRoles.data.data.map((role) => role.name)).toEqual([
+      'Worship Ministry',
+      'Community Care',
+    ]);
+  });
+
+  it('returns finance categories, summary rows, and paginated records in the UI contract', async () => {
+    const categories = await axiosInstance.get('/finance/categories');
+    const summary = await axiosInstance.get('/finance/summary');
+    const records = await axiosInstance.get('/finance', { params: { page: 1, limit: 15 } });
+    const members = await axiosInstance.get('/finance/members/search', { params: { q: 'Maya', limit: 6 } });
+
+    expect(categories.data.data.map((category) => category.name)).toEqual(['Offering', 'Tithes', 'Missions']);
+    expect(summary.data.data).toEqual([{
+      category_id: 901,
+      category: { id: 901, name: 'Offering' },
+      total_amount: 12500,
+      count: 1,
+    }]);
+    expect(records.data.data).toMatchObject({
+      total: 1,
+      total_pages: 1,
+      records: [{
+        id: 501,
+        category: { id: 901, name: 'Offering' },
+        Member: { id: 101, first_name: 'Maya', last_name: 'Sample' },
+      }],
+    });
+    expect(members.data.data).toMatchObject([{ id: 101, first_name: 'Maya', last_name: 'Sample' }]);
+  });
+
   it('keeps life-stage groups separate from serving ministries', async () => {
     const lifeStageGroups = await axiosInstance.get('/ministries');
     const servingMinistries = await axiosInstance.get('/groups');
