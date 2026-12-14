@@ -1,53 +1,56 @@
 # MCC deployment and operations
 
-This guide describes the deployment safeguards prepared on `User/deployment-hardening`. The live production service checks are recorded in [LIVE-SERVICE-VERIFICATION.md](./LIVE-SERVICE-VERIFICATION.md). No production migration, record change, provider setting change, or deployment was performed.
+This guide records the deployment safeguards prepared on User/deployment-hardening and evidence collected on 2026-12-14. Production remains unchanged and read-only. No production migration, record change, provider setting change, or deployment was performed.
 
-## Current implementation
+## Current status
 
-- The Vercel project configuration declares the Vite framework, `npm ci`, `npm run build`, and the `build` output directory.
-- Only `cms-mcc.vercel.app` rewrites `/api/*` to the Render API. Other hosts use browser-local synthetic fixtures; an unhandled preview API call returns a non-cacheable 404.
-- Vercel previews receive a visible synthetic-data banner with role selection and a reset control. The preview client rejects requests to external API origins.
-- `npm run config:check` and `npm run config:check:production` report variable names and safe statuses without printing values.
-- Production startup requires valid configuration, TLS to TiDB, strong JWT and metrics secrets, explicit scheduler and delivery states, and `MIGRATE_ON_START=false`.
-- Production schema changes are routed through a manually dispatched, serialized GitHub workflow. It requires main, a typed confirmation, a backup reference, the protected `production` environment, and database credentials stored as GitHub environment secrets.
-- `/health` keeps its existing response contract. `/health/live` and `/health/ready` separate process liveness from bounded database readiness.
-- Scheduler startup is explicit. Upload middleware applies `MAX_FILE_SIZE_MB` as a global ceiling while preserving smaller route-specific limits.
-- Backend and frontend package engines and CI use Node.js 24.
-- Clean Node.js 24 installs completed. The backend suite passed previously (517 tests, 27 skipped). A local full frontend run passed 499 of 500 tests before two fixes: archive restore no longer issues a stale archived-list fetch, and the lazy V2 route test now allows five seconds. Both corrected tests pass in targeted runs. GitHub CI run #159 passed on final code commit `4d9cc948d0c5cb42741b837106deb5fd0f63d01c`. The Node.js 24 production build passes; ExcelJS still emits a 929.56 kB chunk warning.
-- The backend production dependency audit has no findings. The frontend production dependency audit retains five moderate findings; the backend full-tree audit retains moderate development-tool findings. Review these before accepting a release.
+- Deployment-hardening pull request [#39](https://github.com/PLWM-Manila-Central-Church/cms-mcc/pull/39) is open and remains a draft.
+- GitHub Actions run [#161](https://github.com/PLWM-Manila-Central-Church/cms-mcc/actions/runs/49182554046) passed on code commit 20e26d2fed36973c4919572d277c191129d4db7f. API tests, fresh database migrations, QR browser flow, frontend tests, and production build passed.
+- Main branch protection is now enabled. Pull requests and up-to-date branches are required, with API tests, Fresh database migrations, and Frontend production build as required checks. Force pushes and branch deletion are blocked. The rule does not require an independent approving review, and administrator bypass remains available.
+- The primary Vercel cms-mcc project has Vite, cms-frontend, npm ci, npm run build, build output, and Node.js 24 settings. Preview deployment dpl_6AqwfTALUZURDc2epkEs4CD8LBfW is Ready for the current candidate.
+- The V2 project also has Node.js 24, but its existing preview for commit 20e26d2 was built before the runtime setting changed. The new primary-project preview supplies the current Node.js 24 build evidence.
+- On the current primary-project preview, the synthetic banner, Finance Team dashboard and totals, Giving categories, member serving group choices, finance form, and event draft form were checked. Both forms were closed without saving. A direct /api/unknown request returned PREVIEW_API_ROUTE_UNAVAILABLE.
+- Render remains on the old main commit. Its MCP connection currently requires reauthentication; the prior dashboard inspection found MIGRATE_ON_START=true, missing explicit scheduler flags, and no /health/live or /health/ready endpoints.
+- TiDB production/main access remains unverified. The SQL Editor was labeled PREVIEW and had no selected database. The most recently observed backup retention was one day, with no restore rehearsal.
+- The original dirty local checkout remains intact. Its 176 pending entries include 52 unique paths relative to cached GitHub main. See [SOURCE-RECONCILIATION.md](./SOURCE-RECONCILIATION.md).
 
-## Decisions that remain open
+The release assessment remains **Blocked** because production TiDB state and recovery, protected migration credentials, Render alignment, and full candidate preview workflows are not verified.
 
-1. Reconcile this branch against the preserved local work before selecting a release commit.
-2. Keep preview acceptance limited to what was checked: the protected Vercel preview for commit `4d9cc948d0c5cb42741b837106deb5fd0f63d01c` is Ready; `/groups`, `/ministries`, the Finance Team dashboard, and fail-closed `/api/unknown` were verified with synthetic data. Complete the remaining role/form workflows and repeat browser-network inspection on the final preview before sign-off.
-3. Review the confirmed Render drift: `MIGRATE_ON_START=true`, absent scheduler switches, and missing `/health/live` and `/health/ready`. The live service uses repository `main`, root `cms-api`, `npm ci`, `npm start`, and `/health`, on a Free instance. Align runtime flags with the code release; do not edit them in isolation.
-4. Confirm the TiDB production/main target and compare exact migration names. The SQL Editor was in `PREVIEW` context, with branch `mcc-local-dev` parented to `main`; previous counts of 108 tables and 134 migration rows are not production evidence. The visible saved verification query was left untouched and not run. Backup retention is one day; complete a restore rehearsal before any schema change.
-5. Establish the protected migration credential path. The GitHub `production` environment currently has no reviewers, branch restriction, secrets, or variables; the migration workflow cannot run as configured.
-6. Add required GitHub branch and environment protections. Current CI passes on `main`, but no branch protection rule exists.
-7. Verify Brevo and durable object storage before enabling dependent features. Email notifications and SMS are currently disabled; SMS automatic delivery remains disabled.
-8. Review the 11 high Dependabot alerts still open on default `main`. The hardening candidate's backend and frontend trees show no high or critical findings, but the frontend retains five moderate production findings and backend development dependencies retain 21 moderate findings. Production migration/restore and TiDB migration-name reconciliation remain unverified; the release remains blocked on those database and recovery prerequisites.
+## Implemented candidate safeguards
+
+- Vercel API routing sends /api requests to Render only from the canonical production host. Other hosts use synthetic browser fixtures and a fail-closed preview route.
+- Vercel previews display a synthetic-data banner with role selection and reset behavior. The preview API client rejects cross-origin API calls.
+- npm run config:check and npm run config:check:production report safe variable statuses without printing values.
+- Production startup validates configuration, TiDB TLS, strong JWT and metrics secrets, explicit scheduler and delivery states, and MIGRATE_ON_START=false.
+- Production schema changes use a manually dispatched, serialized migration workflow with typed confirmation, backup reference, and a protected production environment.
+- /health preserves its existing response contract. /health/live and /health/ready provide separate process liveness and bounded database readiness checks.
+- Scheduler startup is explicit. Upload middleware uses MAX_FILE_SIZE_MB as a global ceiling while retaining smaller route-specific limits.
+- Backend, frontend package engines, and CI use Node.js 24.
+- GitHub Actions run #161 passed on the hardening code commit. The ExcelJS production chunk remains approximately 930 kB and emits a build-size warning.
+- The hardening candidate has no high or critical npm audit findings. Five moderate frontend production dependency findings remain; dependency alerts on main require separate review.
+
+## Remaining P1 release gates
+
+1. Reconcile and preserve all local-only revisions before selecting a final release commit. The exact-path breakdown is in SOURCE-RECONCILIATION.md.
+2. Complete the remaining role/form workflows and final browser-network inspection on the primary cms-mcc preview. The exact candidate was built under Node.js 24 and selected synthetic pages and forms have been checked.
+3. Reauthenticate Render MCP or use its dashboard to reconfirm runtime settings, deployment history, environment names, and the current service commit. Do not change production settings before the code release is approved.
+4. Obtain an authorized read-only TiDB production/main connection and compare exact schema and migration names.
+5. Verify backup retention and rehearse restoration in an isolated environment before any production schema change.
+6. Configure GitHub production environment reviewers, main-only deployment restriction, and an approved migration credential path. The branch protection rule now exists, but the production environment remains unconfigured.
+7. Review main's open Dependabot alerts and verify each enabled Brevo, object storage, and YouTube integration.
+8. Reconcile the separate revision-acceptance worktree and its V1-only changes; it was not merged into the hardening branch.
 
 ## Service map
 
-```text
-GitHub main
-  ├─ GitHub Actions: tests, isolated MySQL migrations, and QR browser flow
-  ├─ Vercel cms-frontend: Vite static app and preview function
-  │    └─ production host only → Render API
-  └─ Render cms-api
-       ├─ TiDB Cloud (TLS)
-       ├─ S3-compatible object storage (optional until verified)
-       ├─ Brevo email (required for account recovery)
-       ├─ Mocean SMS (disabled by default)
-       └─ YouTube Data API (optional; bundled catalog fallback)
-```
+GitHub main runs GitHub Actions. Vercel serves the public Vite frontend; only the canonical production host forwards /api to the Render API. Render connects to TiDB and, when configured, S3-compatible storage, Brevo email, Mocean SMS, and the YouTube Data API.
 
 ## Operating rules
 
-- Never place production credentials in `.env.example`, source, a frontend bundle, or an audit report.
+- Never place production credentials in examples, source, frontend bundles, or reports.
 - Do not point preview or local writes at production TiDB.
-- Run schema changes only through the protected migration procedure after verifying a recoverable backup.
+- Run schema changes only through the reviewed migration procedure after verifying a recoverable backup.
 - Keep database changes backward-compatible across the API rollout and rollback window.
-- Do not claim a feature or service is verified until its result has been observed in the intended environment.
+- Do not claim a service or workflow is verified unless its result was observed in the intended environment.
+- Keep pull request #39 as a draft until the remaining release gates are reviewed.
 
-See the focused guides in this directory for setup, deployment, recovery, and maintenance procedures.
+See the focused guides in this directory for local setup, deployment, migration, recovery, monitoring, and maintenance procedures.

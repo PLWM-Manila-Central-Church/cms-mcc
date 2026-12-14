@@ -2,6 +2,16 @@
 
 Previews use the existing Vercel project and synthetic records stored in the preview browser. A separate paid API service or database is not required.
 
+## 2026-12-14 candidate update
+
+The primary cms-mcc project settings use Vite, Node.js 24.x, root cms-frontend, install npm ci, build npm run build, and output build. A fresh preview for commit 20e26d2fed36973c4919572d277c191129d4db7f is Ready at [the current primary-project preview](https://cms-ar48p8kfg-lesters-projects-17d9e437.vercel.app/), deployment dpl_6AqwfTALUZURDc2epkEs4CD8LBfW. Its Vite production build completed under the updated project settings. The build reported the existing 929.56 kB ExcelJS chunk warning and an npm cache-dir warning. This deployment is a preview only; production was not promoted.
+
+The separate plwm-mcc-v2 project is set to Node.js 24.x, and preview commit 20e26d2fed36973c4919572d277c191129d4db7f is Ready at [the V2 candidate preview](https://plwm-mcc-v2-1z394lpsu-lesters-projects-17d9e437.vercel.app/), deployment dpl_2ATca8MnraeeX1deYQcAz2pATYzg. It was built before its Node.js setting changed to 24.x.
+
+On the current primary-project preview, the synthetic banner, Finance Team dashboard and totals, Giving categories Offering/Tithes/Missions, and Add Member serving group options Worship Ministry/Community Care were observed. The finance and event forms opened with synthetic-only content and were closed without saving. A direct /api/unknown request returned PREVIEW_API_ROUTE_UNAVAILABLE. No form was submitted. Browser-network inspection and the remaining role/form journeys have not been repeated on this exact candidate.
+
+The candidate-specific notes further below describe earlier previews and are historical. This update records the current primary-project candidate.
+
 ## Required Vercel settings
 
 - Project root: `cms-frontend`.

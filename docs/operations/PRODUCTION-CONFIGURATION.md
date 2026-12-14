@@ -2,6 +2,14 @@
 
 Production values belong in provider secret stores, not repository files. The code validates the application contract before opening the API listener.
 
+## Current follow-up, 2026-12-14
+
+The main branch protection rule is now enabled and requires pull requests, an up-to-date branch, API tests, Fresh database migrations, and Frontend production build. It blocks force pushes and deletion, but does not require an approving review and allows administrator bypass. The GitHub production environment remains without required reviewers, a main-only deployment restriction, or migration credentials. The earlier no-branch-protection statement later in this document is superseded.
+
+The Vercel cms-mcc project metadata is now set to Vite and Node.js 24 with the cms-frontend root, npm ci install, npm run build command, and build output. This project-settings update did not deploy or promote production. Its latest preview is older than the current hardening commit.
+
+The latest Render MCP call requires reauthentication. Earlier same-day dashboard evidence still shows production on the old backend and MIGRATE_ON_START=true. Refresh that evidence before a release.
+
 ## Render backend
 
 Compare the live `plwm-mcc-api` service against `render.yaml` before changing values. The intended settings are:
@@ -41,7 +49,7 @@ The read-only environment inventory listed `REACT_APP_API_URL` for Production, P
 
 ## GitHub release controls
 
-The live repository has no branch protection rule. The `production` GitHub environment has no required reviewers, deployment branch restriction, secrets, or variables, and repository Actions secrets are empty. The manual production-migration workflow in this branch cannot run until a protected, approved database credential path is configured. The current CI pass on `main` does not substitute for a merge protection rule. Do not transfer Render credentials into GitHub without an explicit credential-handling decision.
+Main branch protection is enabled and requires pull requests, an up-to-date branch, API tests, Fresh database migrations, and Frontend production build. It blocks force pushes and deletion; independent review is not required and administrator bypass remains available. The `production` GitHub environment has no required reviewers, deployment branch restriction, secrets, or variables, and repository Actions secrets are empty. The manual production-migration workflow in this branch cannot run until a protected, approved database credential path is configured. Passing CI on `main` is also subject to the branch protection rule. The separate production environment still has no reviewer, branch restriction, or protected migration credentials. Do not transfer Render credentials into GitHub without an explicit credential-handling decision.
 
 ## Validation
 

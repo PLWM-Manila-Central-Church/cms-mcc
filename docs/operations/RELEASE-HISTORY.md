@@ -37,3 +37,16 @@ Record one entry per approved production release:
 | Known limitations |  |
 | Rollback targets |  |
 | Outcome and monitoring notes |  |
+
+## Nonproduction candidate verification, 2026-12-14
+
+| Field | Value |
+|---|---|
+| Candidate commit | 20e26d2fed36973c4919572d277c191129d4db7f |
+| Pull request | [#39, open draft](https://github.com/PLWM-Manila-Central-Church/cms-mcc/pull/39) |
+| GitHub CI | [Run #161 passed](https://github.com/PLWM-Manila-Central-Church/cms-mcc/actions/runs/49182554046), including API tests, fresh isolated migrations, QR browser flow, frontend tests, and production build |
+| Vercel preview | cms-mcc preview deployment dpl_6AqwfTALUZURDc2epkEs4CD8LBfW is Ready for this commit. It was built under the updated Node.js 24 project settings. |
+| Preview verification | Synthetic banner, Finance Team totals, Giving categories, member serving group choices, finance and event forms, and fail-closed /api/unknown response were checked. The forms were closed without saving. |
+| Secondary project caveat | The existing plwm-mcc-v2 preview dpl_2ATca8MnraeeX1deYQcAz2pATYzg completed before that project's Node.js setting changed to 24.x. |
+| Production changes | None. No migration, provider setting, production alias, or deployment was changed |
+| Remaining checks | Remaining role workflows and final browser network inspection on the exact current primary-project preview |
