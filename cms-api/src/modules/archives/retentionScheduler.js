@@ -6,7 +6,13 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 let timer = null;
 let firstRun = null;
 
-const run = async () => {
+let pending = null;
+const run = () => {
+  if (!pending) pending = execute().finally(() => { pending = null; });
+  return pending;
+};
+
+const execute = async () => {
   try {
     if (!(await retention.isAutoPurgeEnabled())) return { skipped: "disabled" };
     const result = await retention.purgeDue({});
@@ -15,7 +21,7 @@ const run = async () => {
     }
     return result;
   } catch (error) {
-    console.error("[archive-retention] purge failed:", error.message);
+    console.error("[archive-retention] purge failed", error.name);
     return { error: error.message };
   }
 };
@@ -33,6 +39,7 @@ exports.stopArchiveRetention = () => {
   if (firstRun) clearTimeout(firstRun);
   timer = null;
   firstRun = null;
+  return pending;
 };
 
 exports.runArchiveRetentionNow = run;

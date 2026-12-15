@@ -6,6 +6,8 @@ This guide records the deployment safeguards prepared on `User/deployment-harden
 
 ### December 15 follow-up
 
+Render accepted a merge of four settings with deployment disabled. Outreach, inventory notices and archive scheduling are explicitly enabled as in the blueprint. Automatic SMS is disabled. The provider listed all four keys after saving. Verify effective values at the next controlled deployment. The archive purge still requires its separate application setting. No database credential or startup migration switch changed.
+
 The [hardening checks](https://github.com/PLWM-Manila-Central-Church/cms-mcc/actions/runs/49455799216) and [V1 checks](https://github.com/PLWM-Manila-Central-Church/cms-mcc/actions/runs/49455814693) passed on d8e38e4 and dbbb981. The primary Vercel preview for dbbb981 showed the same synthetic Sunday service in the teaser and agenda. The [restore check](https://github.com/PLWM-Manila-Central-Church/cms-mcc/actions/runs/49458124383) restored a fresh MySQL schema into a second database, reran migrations and exercised the revision integration suite. This does not establish TiDB backup recoverability or a populated production upgrade.
 
 Full lockfile audits found 21 moderate API findings and five moderate frontend findings, with no high or critical findings. Both CI jobs now check the high severity threshold. GitHub Production has DB_SSL=true and a main-only policy. The operator can use the single administrator procedure in DATABASE-MIGRATIONS.md once the database credentials and recovery checks are complete.
