@@ -47,7 +47,9 @@ async function snapshot(config) {
   try {
     const result = {};
     for (const [kind, sql] of Object.entries(queries)) {
-      const [rows] = await connection.query(sql);
+      let rows;
+      try { [rows] = await connection.query(sql); }
+      catch (error) { error.schemaKind = kind; throw error; }
       result[kind] = rows.map(row => JSON.stringify(row));
     }
     return result;

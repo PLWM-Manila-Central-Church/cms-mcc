@@ -6,6 +6,8 @@ const mysql = require("mysql2/promise");
 const crypto = require("node:crypto");
 const readline = require("node:readline");
 const { spawnSync } = require("node:child_process");
+let stage = "secure prompt";
+let redact = value => String(value);
 
 function prompt(label) {
   if (!process.stdin.isTTY || !process.stderr.isTTY) throw new Error("Interactive terminal required");
@@ -39,6 +41,7 @@ function githubSecret(name, value) {
 
 async function main() {
   const renderToken = await prompt("Render API token with MCC service environment access");
+  stage = "read Render configuration";
   const serviceUrl = "https://api.render.com/v1/services/srv-d7pcm7navr4c73emr9sg";
   const readVariable = async key => {
     const response = await fetch(serviceUrl + "/env-vars/" + key, {
@@ -52,25 +55,35 @@ async function main() {
   };
   const [host, portValue, user, password, database, ssl] = await Promise.all(
     ["DB_HOST", "DB_PORT", "DB_USER", "DB_PASSWORD", "DB_NAME", "DB_SSL"].map(readVariable));
+  redact = value => [renderToken, password, user, host].filter(Boolean)
+    .reduce((text, secret) => text.split(secret).join("[redacted]"), String(value))
+    .replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, "[address]");
   if (!/^[a-z0-9.-]+\.tidbcloud\.com$/i.test(host)) throw new Error("Expected TiDB Cloud hostname");
   if (database !== "church_cms" || ssl !== "true" || !/(^|\.)root$/i.test(user))
     throw new Error("Expected the existing MCC TLS administrator connection");
   const port = Number(portValue);
   const prefix = user.includes(".") ? user.slice(0, user.lastIndexOf(".") + 1) : "";
   if (prefix && !/^[a-z0-9]+\.$/i.test(prefix)) throw new Error("Invalid account prefix");
-  const confirmation = await prompt("Type PROVISION to create users and stage credentials");
-  if (confirmation !== "PROVISION") throw new Error("Canceled");
+  const diagnose = process.argv.includes("--diagnose");
+  if (!diagnose) {
+    const confirmation = await prompt("Type PROVISION to create users and stage credentials");
+    if (confirmation !== "PROVISION") throw new Error("Canceled");
+  }
+  stage = "pause Render automatic deployments";
   const headers = { Authorization: "Bearer " + renderToken, "Content-Type": "application/json" };
   const service = await fetch(serviceUrl, { headers });
   if (!service.ok || (await service.json()).name !== "plwm-mcc-api")
     throw new Error("Unexpected Render service");
-  const pauseDeploys = await fetch(serviceUrl, {
-    method: "PATCH", headers, body: JSON.stringify({ autoDeployTrigger: "off" }),
-  });
-  if (!pauseDeploys.ok) throw new Error("Could not pause Render automatic deploys");
-  const verification = await fetch(serviceUrl, { headers });
-  if (!verification.ok || (await verification.json()).autoDeployTrigger !== "off")
-    throw new Error("Could not verify Render deployment control");
+  if (!diagnose) {
+    const pauseDeploys = await fetch(serviceUrl, {
+      method: "PATCH", headers, body: JSON.stringify({ autoDeployTrigger: "off" }),
+    });
+    if (!pauseDeploys.ok) throw new Error("Could not pause Render automatic deploys");
+    const verification = await fetch(serviceUrl, { headers });
+    if (!verification.ok || (await verification.json()).autoDeployTrigger !== "off")
+      throw new Error("Could not verify Render deployment control");
+  }
+  stage = "capture TiDB schema metadata";
   const config = { host, port, user, password, database: "church_cms",
     ssl: { rejectUnauthorized: true, verifyIdentity: true, minVersion: "TLSv1.2" }, connectTimeout: 15000 };
   // Capture metadata only for comparison with the CI artifact. Never write
@@ -80,6 +93,8 @@ async function main() {
     "mcc-production-schema-" + Date.now() + ".json");
   require("node:fs").writeFileSync(schemaPath, JSON.stringify(schema), { mode: 0o600, flag: "wx" });
   console.log("Production schema metadata captured at " + schemaPath);
+  if (diagnose) return;
+  stage = "verify TiDB administrator connection";
   const connection = await mysql.createConnection(config);
   const runtime = prefix + "mcc_runtime", migration = prefix + "mcc_migrate";
   const runtimePassword = crypto.randomBytes(36).toString("base64url");
@@ -92,6 +107,7 @@ async function main() {
       [runtime, runtimePassword, "SELECT, INSERT, UPDATE, DELETE"],
       [migration, migrationPassword, "SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, REFERENCES, DROP"],
     ]) {
+      stage = "create and verify " + (name === runtime ? "runtime" : "migration") + " account";
       const account = mysql.escape(name) + "@'%'";
       await connection.query("CREATE USER " + account + " IDENTIFIED BY " + mysql.escape(secret));
       await connection.query("GRANT " + privileges + " ON `church_cms`.* TO " + account);
@@ -109,10 +125,12 @@ async function main() {
         }
       } finally { await check.end(); }
     }
+    stage = "stage GitHub secrets";
     for (const [key, value] of Object.entries({
       DB_HOST: host, DB_PORT: String(port), DB_NAME: "church_cms",
       MIGRATION_DB_USER: migration, MIGRATION_DB_PASSWORD: migrationPassword,
     })) githubSecret(key, value);
+    stage = "stage Render credentials";
     for (const [key, value] of Object.entries({ DB_USER: runtime, DB_PASSWORD: runtimePassword })) {
       const response = await fetch("https://api.render.com/v1/services/srv-d7pcm7navr4c73emr9sg/env-vars/" + key, {
         method: "PUT", headers: { Authorization: "Bearer " + renderToken, "Content-Type": "application/json" },
@@ -124,7 +142,14 @@ async function main() {
   } finally { await connection.end(); }
 }
 
-main().catch(() => {
-  console.error("Provisioning stopped. Check account existence and staged secret names before retrying. Use an administrator session to recover any partially created accounts.");
+main().catch(error => {
+  const code = /^[A-Z0-9_]{1,60}$/.test(error.code || "") ? error.code : "UNCLASSIFIED";
+  console.error("Provisioning stopped at: " + stage + " (" + code + ").");
+  if (error.schemaKind) console.error("Metadata query: " + error.schemaKind);
+  if (Number.isInteger(error.errno)) console.error("Database error number: " + error.errno);
+  const blockedIp = String(error.message).match(/Host '((?:\d{1,3}\.){3}\d{1,3})' is not allowed to connect/);
+  if (blockedIp) console.error("TiDB allowlist required for runner IP: " + blockedIp[1]);
+  if (stage === "capture TiDB schema metadata") console.error(redact(error.message).slice(0, 350));
+  console.error("Check account existence and staged secret names before retrying.");
   process.exitCode = 1;
 });
