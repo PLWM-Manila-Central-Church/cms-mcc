@@ -29,7 +29,7 @@ async function main() {
       const ip = String(error.message).match(/Host '((?:\d{1,3}\.){3}\d{1,3})' is not allowed to connect/);
       if (!ip || Date.now() >= deadline) throw new Error("Migration connection unavailable");
       if (!reported) {
-        console.log("TiDB firewall must temporarily allow this runner IP: " + ip[1] + "/32");
+        console.log("::notice title=TiDB firewall::Temporarily allow runner IP " + ip[1] + "/32");
         reported = true;
       }
       await new Promise(resolve => setTimeout(resolve, 15000));
