@@ -2,6 +2,7 @@ import './publicCompact.css';
 import { useState, useEffect, useRef } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { LANGS, getLangCode, saveLangCode, applyGTLang, loadGTScript } from '../../utils/langUtils';
+import { CHURCH_ADDRESS, useChurchGatherings } from './churchVisit';
 import PublicIcon from './PublicIcon';
 import MonoIcon from '../../components/common/MonoIcon';
 
@@ -14,6 +15,7 @@ const C = {
 };
 
 const MAX_W = '1100px';
+const COMPACT_NAV_QUERY = '(max-width: 1024px)';
 
 const NAV = [
   { label:'Bible Seminar', path:'/bible-seminar', children:[
@@ -121,10 +123,12 @@ export default function PublicLayout({ children }) {
     return saved ? saved.label : 'English';
   });
   const [scrolled,    setScrolled]    = useState(false);
+  const gatherings = useChurchGatherings();
 
   const location = useLocation();
   const langRef  = useRef(null);
   const navRef   = useRef(null);
+  const menuToggleRef = useRef(null);
   const isHome   = location.pathname === '/';
 
   useEffect(() => {
@@ -135,8 +139,15 @@ export default function PublicLayout({ children }) {
 
   useEffect(() => {
     setMobileOpen(false); setOpenNav(null); setMobileSub(null); setLangOpen(false);
-    // Scroll to top on every navigation — prevents staying at bottom when clicking quick links
-    window.scrollTo({ top: 0, behavior: 'instant' });
+    const target = location.pathname === '/' && ['#events', '#visit'].includes(location.hash)
+      ? document.getElementById(location.hash.slice(1))
+      : null;
+    if (target) {
+      target.focus({ preventScroll: true });
+      target.scrollIntoView?.({ block: 'start', behavior: 'instant' });
+    } else {
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
   }, [location]);
 
   useEffect(() => {
@@ -186,8 +197,31 @@ export default function PublicLayout({ children }) {
   };
 
   useEffect(() => {
-    document.body.style.overflow = mobileOpen ? 'hidden' : '';
-    return () => { document.body.style.overflow = ''; };
+    const media = window.matchMedia(COMPACT_NAV_QUERY);
+    const resetMenus = () => {
+      setMobileOpen(false);
+      setMobileSub(null);
+      setOpenNav(null);
+      setLangOpen(false);
+    };
+    media.addEventListener('change', resetMenus);
+    return () => media.removeEventListener('change', resetMenus);
+  }, []);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const closeOnEscape = (event) => {
+      if (event.key !== 'Escape') return;
+      setMobileOpen(false);
+      menuToggleRef.current?.focus();
+    };
+    document.addEventListener('keydown', closeOnEscape);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener('keydown', closeOnEscape);
+    };
   }, [mobileOpen]);
 
   const headerBg = isHome
@@ -287,16 +321,15 @@ export default function PublicLayout({ children }) {
                 )}
               </div>
 
-              <Link to="/login" className="desktop-nav" style={{ textDecoration:'none' }}>
-                <button style={{ background:C.gold, color:C.navy, fontWeight:700, padding:'8px 16px', borderRadius:8, fontSize:13, cursor:'pointer', border:'none', fontFamily:'inherit', whiteSpace:'nowrap' }}>
-                  Member Login →
-                </button>
+              <Link to="/login" className="desktop-nav" style={{ display:'inline-flex', background:C.gold, color:C.navy, fontWeight:700, padding:'8px 16px', borderRadius:8, fontSize:13, whiteSpace:'nowrap' }}>
+                Member Login →
               </Link>
 
               {/* Hamburger (mobile only) */}
-              <button onClick={() => setMobileOpen(o => !o)}
-                style={{ display:'none', background:'none', border:'none', cursor:'pointer', padding:'8px 4px', flexDirection:'column', gap:5, alignItems:'center' }}
-                className="hamburger-btn" aria-label="Toggle menu">
+              <button type="button" ref={menuToggleRef} onClick={() => setMobileOpen(o => !o)}
+                style={{ display:'none', background:'none', border:'none', cursor:'pointer', minWidth:44, minHeight:44, flexDirection:'column', gap:5, alignItems:'center', justifyContent:'center' }}
+                className="hamburger-btn" aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
+                aria-expanded={mobileOpen} aria-controls={mobileOpen ? 'public-compact-menu' : undefined}>
                 <span style={{ display:'block', width:22, height:2, background:'#fff', borderRadius:2, transition:'all 0.25s', transform: mobileOpen ? 'translateY(7px) rotate(45deg)' : 'none' }} />
                 <span style={{ display:'block', width:22, height:2, background:'#fff', borderRadius:2, opacity: mobileOpen ? 0 : 1, transition:'opacity 0.2s' }} />
                 <span style={{ display:'block', width:22, height:2, background:'#fff', borderRadius:2, transition:'all 0.25s', transform: mobileOpen ? 'translateY(-7px) rotate(-45deg)' : 'none' }} />
@@ -306,21 +339,9 @@ export default function PublicLayout({ children }) {
         </header>
       </div>
 
-      {/* ── Mobile full-screen nav ── */}
+      {/* ── Compact navigation ── */}
       {mobileOpen && (
-        <div style={{ position:'fixed', inset:0, background:C.navy, zIndex:1000, overflowY:'auto', display:'flex', flexDirection:'column' }}>
-          {/* Mobile nav header */}
-          <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', padding:'18px 20px', borderBottom:'1px solid rgba(255,255,255,0.1)' }}>
-            <div style={{ display:'flex', alignItems:'center', gap:10 }}>
-              <img src={process.env.PUBLIC_URL + '/logo.jpg'} alt="PLWM-MCC" style={{ width:36, height:36, borderRadius:8, objectFit:'contain', background:'rgba(255,255,255,0.1)', padding:2 }} />
-              <span style={{ fontFamily:"'Lora',Georgia,serif", fontSize:14, fontWeight:700, color:'#fff' }}>PLWM — Manila Central Church</span>
-            </div>
-            <button onClick={() => setMobileOpen(false)}
-              style={{ background:'rgba(255,255,255,0.1)', border:'none', color:'#fff', borderRadius:8, width:36, height:36, fontSize:18, cursor:'pointer', display:'flex', alignItems:'center', justifyContent:'center' }}>
-              <MonoIcon name="close" size={18} />
-            </button>
-          </div>
-
+        <nav id="public-compact-menu" aria-label="Main menu" style={{ position:'fixed', inset:'64px 0 0', background:C.navy, zIndex:1000, overflowY:'auto', display:'flex', flexDirection:'column' }}>
           {/* Nav items */}
           <div style={{ flex:1, padding:'12px 20px' }}>
             {NAV.map(item => (
@@ -357,13 +378,11 @@ export default function PublicLayout({ children }) {
                 </button>
               ))}
             </div>
-            <Link to="/login" style={{ textDecoration:'none' }}>
-              <button style={{ background:C.gold, color:C.navy, fontWeight:700, padding:14, borderRadius:10, fontSize:15, cursor:'pointer', border:'none', fontFamily:'inherit', width:'100%' }}>
-                Member Login →
-              </button>
+            <Link to="/login" style={{ display:'block', textAlign:'center', background:C.gold, color:C.navy, fontWeight:700, padding:14, borderRadius:10, fontSize:15 }}>
+              Member Login →
             </Link>
           </div>
-        </div>
+        </nav>
       )}
 
       <main className="public-main" style={{ flex:1 }}>{children}</main>
@@ -377,7 +396,7 @@ export default function PublicLayout({ children }) {
               <div style={{ fontSize:14, color:C.muted, lineHeight:1.75, marginBottom:20, maxWidth:280 }}>Mother Church of Philippine Life Word Mission (PLWM). Serving Manila and the Philippines through the Word of God.</div>
               <div style={{ display:'flex', flexDirection:'column', gap:10 }}>
                 {[
-                  ['pin', 'Address', 'Lot 2 Block 2 Filipinas Ave. UPS 5, Brgy. San Isidro, Parañaque City'],
+                  ['pin', 'Address', CHURCH_ADDRESS],
                   ['phone', 'Tel', '(02) 7745-6212'],
                   ['mobile', 'Senior Pastor', '0915-807-6300'],
                 ].map(([icon,label,value]) => (
@@ -425,22 +444,17 @@ export default function PublicLayout({ children }) {
                 </a>
               </div>
             </div>
-            <div>
+            {gatherings.length > 0 && <div>
               <div style={{ fontSize:11, fontWeight:700, letterSpacing:2, textTransform:'uppercase', color:C.text, marginBottom:16 }}>Service Times</div>
               <div style={{ display:'flex', flexDirection:'column', gap:9 }}>
-                {[
-                  { icon: 'sun', text: 'Sunday 9:30–11:10 AM — Filipino Service (Main Hall)' },
-                  { icon: 'sun', text: 'Sunday 2:00–4:00 PM — Korean Service (Medium Hall)' },
-                  { icon: 'book', text: 'Wednesday 7:00–9:00 PM — Midweek Sermon (Main Hall)' },
-                  { icon: 'house', text: 'Saturday 2:00–4:00 PM — High School Fellowship' },
-                  { icon: 'house', text: 'Saturday 7:00–9:00 PM — Young Adult Fellowship' },
-                ].map(s => (
-                  <span key={s.text} style={{ fontSize:13, color:C.muted, lineHeight:1.5, display:'flex', alignItems:'baseline', gap:6 }}>
-                    <span style={{flexShrink:0, position:'relative', top:1}}><PublicIcon name={s.icon} size={12} /></span>{s.text}
+                {gatherings.map((gathering, index) => (
+                  <span key={gathering.title + '-' + index} style={{ fontSize:13, color:C.muted, lineHeight:1.5, display:'flex', alignItems:'baseline', gap:6 }}>
+                    <span style={{ flexShrink:0, position:'relative', top:1 }}><PublicIcon name="calendar" size={12} /></span>
+                    <span>{gathering.time} — {gathering.lang || gathering.title}{gathering.loc ? ' (' + gathering.loc + ')' : ''}</span>
                   </span>
                 ))}
               </div>
-            </div>
+            </div>}
           </div>
           <div style={{ borderTop:`1px solid ${C.border}`, paddingTop:20, display:'flex', justifyContent:'space-between', alignItems:'center', flexWrap:'wrap', gap:12 }}>
             <p style={{ fontSize:12, color:C.light, margin:0 }}>© 2026 Manila Central Church · Philippine Life Word Mission (PLWM) · All rights reserved.</p>
@@ -468,9 +482,9 @@ export default function PublicLayout({ children }) {
         .VIpgJd-ZVi9od-aZ2wEe-wOHMyf, .VIpgJd-ZVi9od-aZ2wEe { display:none !important; }
 
         /* Nav breakpoints */
-        @media (max-width:768px) {
-          .desktop-nav { display:none !important; }
-          .hamburger-btn { display:flex !important; }
+        @media ${COMPACT_NAV_QUERY} {
+          .public-shell .desktop-nav { display:none !important; }
+          .public-shell .hamburger-btn { display:flex !important; }
         }
 
         /* Logo text hide on small screens */
