@@ -73,6 +73,13 @@ async function main() {
     throw new Error("Could not verify Render deployment control");
   const config = { host, port, user, password, database: "church_cms",
     ssl: { rejectUnauthorized: true, verifyIdentity: true, minVersion: "TLSv1.2" }, connectTimeout: 15000 };
+  // Capture metadata only for comparison with the CI artifact. Never write
+  // connection settings or row data to the snapshot.
+  const schema = await require("./compare-database-schema").snapshot(config);
+  const schemaPath = require("node:path").join(require("node:os").tmpdir(),
+    "mcc-production-schema-" + Date.now() + ".json");
+  require("node:fs").writeFileSync(schemaPath, JSON.stringify(schema), { mode: 0o600, flag: "wx" });
+  console.log("Production schema metadata captured at " + schemaPath);
   const connection = await mysql.createConnection(config);
   const runtime = prefix + "mcc_runtime", migration = prefix + "mcc_migrate";
   const runtimePassword = crypto.randomBytes(36).toString("base64url");
