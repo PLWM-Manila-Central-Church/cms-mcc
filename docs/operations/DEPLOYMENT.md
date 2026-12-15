@@ -12,7 +12,7 @@ No production deployment is performed by this procedure automatically. Use it on
 - Verify TiDB schema compatibility, backup recovery point, and migration list.
 - Confirm Render previous deployment and Vercel previous production deployment identifiers.
 - Check that preview isolation and production same-origin routing have been validated on a real preview.
-- Confirm the GitHub `production` environment has required reviewers, a `main`-only deployment policy, and an approved database credential path. It currently has no reviewers, restrictions, secrets, or variables.
+- Confirm the GitHub `Production` environment has required reviewers, a `main`-only deployment policy, and an approved database credential path. The `main`-only policy was verified on 2026-12-15; reviewers and migration credentials are still unconfigured.
 - Confirm a read-only TiDB connection to the PLWM-MCC `main` branch, then compare the applied migration names with the approved release files. The 134 distinct migration names were read from `church_cms` on that selected branch. All 132 release-baseline files are present; two historical ledger-only names remain, and the hardening branch adds one pending idempotent index migration. See [DATABASE-MIGRATIONS.md](./DATABASE-MIGRATIONS.md) for the DDL evidence and safeguards. Do not fabricate the missing historical source bodies.
 
 ## Release order

@@ -32,7 +32,7 @@ The hardening branch disables production startup migrations and rejects `MIGRATE
 1. The workflow is dispatched from `main`.
 2. `confirmation` is set to `run`.
 3. A pre-migration backup or restore-point reference is provided.
-4. The GitHub `production` environment is configured with required reviewers and main-only deployment policy. **It currently has no required reviewer, branch restriction, secret, or variable.**
+4. The GitHub `Production` environment must have an identified required reviewer and a main-only deployment policy. **The main-only policy was verified on 2026-12-15; a required reviewer is still unconfigured.**
 5. Database connection values are populated in an approved protected credential store: secrets `DB_HOST`, `DB_PORT`, `DB_NAME`, `MIGRATION_DB_USER`, `MIGRATION_DB_PASSWORD`; variable `DB_SSL=true`; optional secret `DB_CA_CERT` only when a custom CA is required. The runtime API keeps separate `DB_USER` and `DB_PASSWORD`. **The current GitHub production environment has none of these values, so this workflow is not executable yet.**
 6. The reviewer verifies the backup, migration diff, target cluster/database, and approved commit before approving the job.
 
