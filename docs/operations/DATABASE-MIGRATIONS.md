@@ -32,9 +32,9 @@ The hardening branch disables production startup migrations and rejects `MIGRATE
 1. The workflow is dispatched from `main`.
 2. `confirmation` is set to `run`.
 3. A pre-migration backup or restore-point reference is provided.
-4. The GitHub `Production` environment must have an identified required reviewer and a main-only deployment policy. **The main-only policy was verified on 2026-12-15; a required reviewer is still unconfigured.**
-5. Database connection values are populated in an approved protected credential store: secrets `DB_HOST`, `DB_PORT`, `DB_NAME`, `MIGRATION_DB_USER`, `MIGRATION_DB_PASSWORD`; variable `DB_SSL=true`; optional secret `DB_CA_CERT` only when a custom CA is required. The runtime API keeps separate `DB_USER` and `DB_PASSWORD`. **The current GitHub production environment has none of these values, so this workflow is not executable yet.**
-6. The reviewer verifies the backup, migration diff, target cluster/database, and approved commit before approving the job.
+4. Verify the main-only Production policy and protected migration credentials. A sole administrator may dispatch manually after recording the approved SHA, backup ID, target and rollback plan. Use independent review when available.
+5. Database connection values are populated in an approved protected credential store: secrets `DB_HOST`, `DB_PORT`, `DB_NAME`, `MIGRATION_DB_USER`, `MIGRATION_DB_PASSWORD`; variable `DB_SSL=true`; optional secret `DB_CA_CERT` only when a custom CA is required. The runtime API keeps separate `DB_USER` and `DB_PASSWORD`. **The GitHub production environment has DB_SSL=true but lacks the connection secrets, so this workflow is not executable yet.**
+6. The release operator checks the migration diff and records approval before dispatch.
 
 The migration runner independently checks main-branch GitHub Actions context, explicit approval, database fields, TLS, and the backup reference before calling Sequelize CLI. This workflow has not been run against production.
 

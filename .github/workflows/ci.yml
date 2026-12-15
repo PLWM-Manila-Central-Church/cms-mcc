@@ -31,6 +31,8 @@ jobs:
           cache-dependency-path: cms-api/package-lock.json
       - name: Install API dependencies
         run: npm ci
+      - name: Check API dependency advisories
+        run: npm audit --audit-level=high
       - name: Run API tests
         run: npm test
 
@@ -178,6 +180,8 @@ jobs:
           cache-dependency-path: cms-frontend/package-lock.json
       - name: Install frontend dependencies
         run: npm ci
+      - name: Check frontend dependency advisories
+        run: npm audit --audit-level=high
       - name: Run frontend tests
         run: npm test
       - name: Build frontend

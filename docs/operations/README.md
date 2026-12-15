@@ -4,8 +4,16 @@ This guide records the deployment safeguards prepared on `User/deployment-harden
 
 ## Current status
 
+### December 15 follow-up
+
+The [hardening checks](https://github.com/PLWM-Manila-Central-Church/cms-mcc/actions/runs/49455799216) and [V1 checks](https://github.com/PLWM-Manila-Central-Church/cms-mcc/actions/runs/49455814693) passed on d8e38e4 and dbbb981. The primary Vercel preview for dbbb981 showed the same synthetic Sunday service in the teaser and agenda. The [restore check](https://github.com/PLWM-Manila-Central-Church/cms-mcc/actions/runs/49458124383) restored a fresh MySQL schema into a second database, reran migrations and exercised the revision integration suite. This does not establish TiDB backup recoverability or a populated production upgrade.
+
+Full lockfile audits found 21 moderate API findings and five moderate frontend findings, with no high or critical findings. Both CI jobs now check the high severity threshold. GitHub Production has DB_SSL=true and a main-only policy. The operator can use the single administrator procedure in DATABASE-MIGRATIONS.md once the database credentials and recovery checks are complete.
+
+### Earlier evidence
+
 - Deployment-hardening pull request [#39](https://github.com/PLWM-Manila-Central-Church/cms-mcc/pull/39) is open and remains a draft.
-- The current hardening code commit is `dac380ad0bd0fd01c55f55567485caa981757dc6` on `User/deployment-hardening`. GitHub Actions run [#164](https://github.com/PLWM-Manila-Central-Church/cms-mcc/actions/runs/49216147832) passed all three jobs on Node.js 24: API tests, fresh database migrations plus QR browser flow, and frontend tests plus production build.
+- The initial tested hardening commit was `dac380ad0bd0fd01c55f55567485caa981757dc6` on `User/deployment-hardening`. GitHub Actions run [#164](https://github.com/PLWM-Manila-Central-Church/cms-mcc/actions/runs/49216147832) passed all three jobs on Node.js 24: API tests, fresh database migrations plus QR browser flow, and frontend tests plus production build.
 - Pull request [#39](https://github.com/PLWM-Manila-Central-Church/cms-mcc/pull/39) remains a draft; no production promotion or deployment was performed.
 - Main branch protection is now enabled. Pull requests and up-to-date branches are required, with API tests, Fresh database migrations, and Frontend production build as required checks. Force pushes and branch deletion are blocked. The rule does not require an independent approving review, and administrator bypass remains available.
 - The GitHub `Production` environment now permits the `main` branch only. Its policy was read back through the API. No independent reviewer is configured; the active account is the only repository administrator.
@@ -17,7 +25,7 @@ This guide records the deployment safeguards prepared on `User/deployment-harden
 - TiDB backup settings showed a daily schedule with 30-day retention, while the latest listed backup showed an expiry one day after its creation. Treat that discrepancy as unresolved until the TiDB owner confirms the effective retention. No restore rehearsal has been performed.
 - The original dirty local checkout remains intact. Its 176 pending entries include 52 unique paths relative to cached GitHub main. See [SOURCE-RECONCILIATION.md](./SOURCE-RECONCILIATION.md).
 
-The release assessment remains **Blocked** because the production database account is over-privileged, backup retention evidence conflicts, restore recovery is unrehearsed, the protected migration environment lacks separate migration credentials, local revisions remain unreconciled, and preview coverage is incomplete.
+The release assessment remains **Blocked** because the production database account is over-privileged, backup retention evidence conflicts, restore recovery is unrehearsed, the protected migration environment lacks separate migration credentials, and preview coverage is incomplete.
 
 ## Implemented candidate safeguards
 
@@ -34,14 +42,14 @@ The release assessment remains **Blocked** because the production database accou
 
 ## Remaining P1 release gates
 
-1. Reconcile and preserve all local-only revisions before selecting a final release commit. The exact-path breakdown is in SOURCE-RECONCILIATION.md.
+1. Review the recorded dispositions in SOURCE-RECONCILIATION.md. The original changes are backed up and excluded from this release.
 2. Finish preview isolation coverage across the remaining feature-specific routes. The exact candidate is now deployed and the dashboard-load trace plus fail-closed unknown API route were checked; no Render request appeared in that trace.
 3. Replace the Render application's TiDB root account with a schema-scoped runtime account before releasing the hardening branch; the new configuration validator intentionally blocks the current account.
 4. Keep the two historical TiDB-only migration entries intact. Their likely DDL mapping is documented with bounded TiDB history evidence; original source bodies remain absent. The candidate contains a new forward-only index migration; run it only after the protected migration credential, backup, and release gates are satisfied.
 5. Resolve the TiDB backup retention discrepancy and rehearse restoration in an isolated environment before any production schema change.
-6. Identify an independent production reviewer and configure the GitHub environment with that reviewer and separate `MIGRATION_DB_USER` / `MIGRATION_DB_PASSWORD` credentials. The `main`-only branch policy is already in place.
+6. Provision separate migration credentials. The sole administrator can follow the documented manual approval procedure in DATABASE-MIGRATIONS.md.
 7. Review main's open Dependabot alerts and verify each enabled Brevo, object storage, and YouTube integration.
-8. Reconcile the original dirty checkout. The secondary worktree was relinked after its eight V1 files were checksummed; the V1 refresh and test timeouts are now on the separate `User/v1-homepage` candidate for review. They were not imported into the hardening branch.
+8. Review the separate V1 homepage in [PR #40](https://github.com/PLWM-Manila-Central-Church/cms-mcc/pull/40).
 
 ## Service map
 

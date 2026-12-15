@@ -62,4 +62,4 @@ Record one entry per approved production release:
 | Interpretation | Render-to-TiDB connectivity was working at the successful probe. The timeout followed by a fresh process uptime is consistent with the Free instance waking; it is not an uptime guarantee. |
 | Changes | None; both requests were read-only GETs |
 
-On 2026-12-15 the GitHub `Production` environment was restricted to the `main` branch. The policy was read back from GitHub. No production service deployment, database migration, or Render runtime configuration change was made. A required reviewer and separate migration credentials remain outstanding.
+On 2026-12-15 the GitHub `Production` environment was restricted to the `main` branch. The policy was read back from GitHub. No production service deployment, database migration, or Render runtime configuration change was made. DB_SSL=true was verified subsequently. Separate migration credentials remain outstanding.
