@@ -53,6 +53,18 @@ jobs:
           fi
         env:
           DB_CA_CERT: ${{ secrets.DB_CA_CERT }}
+      - name: Verify connection before migration
+        run: node scripts/check-migration-connection.js
+        env:
+          NODE_ENV: production
+          PRODUCTION_MIGRATION_APPROVED: "true"
+          DB_HOST: ${{ secrets.DB_HOST }}
+          DB_PORT: ${{ secrets.DB_PORT }}
+          DB_NAME: ${{ secrets.DB_NAME }}
+          MIGRATION_DB_USER: ${{ secrets.MIGRATION_DB_USER }}
+          MIGRATION_DB_PASSWORD: ${{ secrets.MIGRATION_DB_PASSWORD }}
+          DB_SSL: ${{ vars.DB_SSL }}
+          PRODUCTION_BACKUP_REFERENCE: ${{ inputs.backup_reference }}
       - name: Run protected production migrations
         run: npm run db:migrate
         env:
@@ -64,4 +76,5 @@ jobs:
           MIGRATION_DB_USER: ${{ secrets.MIGRATION_DB_USER }}
           MIGRATION_DB_PASSWORD: ${{ secrets.MIGRATION_DB_PASSWORD }}
           DB_SSL: ${{ vars.DB_SSL }}
+          DB_CA_PATH: ${{ env.DB_CA_PATH }}
           PRODUCTION_BACKUP_REFERENCE: ${{ inputs.backup_reference }}

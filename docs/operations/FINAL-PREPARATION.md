@@ -27,7 +27,16 @@ CI also saves the fresh MySQL metadata as `mcc-fresh-schema`. The provisioning
 utility captures the production metadata locally before creating users. Compare
 the two files with `node scripts/compare-database-schema.js --files <actual>
 <reference>`. Review all differences before release. No row data is included.
-The full comparison is pending secure access.
+The December 15 production metadata comparison completed. After normalizing
+engine representations, production has 108 tables and the fresh candidate
+has 109. The missing table is `job_execution_state`, created by the pending
+forward migration. The only additional production column is
+`users.ministry_role_id`, a nullable historical field. All 162 foreign-key
+definitions match. Fifteen additional nonunique index parts in TiDB have no
+missing corresponding application indexes. Review these as possible implicit
+foreign-key indexes and retain them. No schema changes were made by this
+comparison. The structural comparison ignores generated constraint names;
+the raw metadata retains them for review.
 
 ## Archive safety
 
@@ -57,7 +66,10 @@ and Render. It pauses Render automatic deployments and does not deploy.
 The repository configuration also disables automatic deployments from main
 on Vercel. It refuses to overwrite existing SQL users.
 
-The utility has not been run against production. If it stops partway through,
+The utility successfully created and verified both accounts on December 15.
+The credentials were staged in Render and GitHub Production. Render automatic
+deployment was paused and `MIGRATE_ON_START=false` was staged without deploying.
+If provisioning stops partway through,
 inspect account existence and secret names before retrying. Newly created
 accounts may require an administrator to reset their passwords securely.
 Do not paste tokens or passwords into chat or SQL Editor. Keep main unchanged

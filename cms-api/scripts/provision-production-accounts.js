@@ -43,6 +43,23 @@ async function main() {
   const renderToken = await prompt("Render API token with MCC service environment access");
   stage = "read Render configuration";
   const serviceUrl = "https://api.render.com/v1/services/srv-d7pcm7navr4c73emr9sg";
+  if (process.argv.includes("--validate-runtime")) {
+    const response = await fetch(serviceUrl + "/env-vars?limit=100", {
+      headers: { Authorization: "Bearer " + renderToken },
+    });
+    if (!response.ok) throw new Error("Cannot read Render configuration");
+    const entries = await response.json();
+    if (!Array.isArray(entries) || entries.length >= 100) throw new Error("Unexpected variable listing");
+    const env = Object.fromEntries(entries.map(entry => {
+      const item = entry.envVar || entry;
+      return [item.key, item.value];
+    }));
+    const { validateRuntimeConfig } = require("../src/config/runtimeConfig");
+    const result = validateRuntimeConfig(env, { production: true });
+    console.log(JSON.stringify(result.checks.map(({ name, status }) => ({ name, status }))));
+    if (result.errors.length) process.exitCode = 1;
+    return;
+  }
   const readVariable = async key => {
     const response = await fetch(serviceUrl + "/env-vars/" + key, {
       headers: { Authorization: "Bearer " + renderToken },
