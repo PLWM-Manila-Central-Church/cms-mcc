@@ -635,7 +635,15 @@ function syntheticResponse(method, path, body = null, query = new URLSearchParam
   if (lower.startsWith('auth/')) return baseEnvelope({ message: 'Simulated in preview. No account email or password was changed.' });
   if (lower === 'public/stats') return baseEnvelope({
     cellGroups: fixtures.cellgroups.length,
-    upcomingEvents: fixtures.events.slice(0, 3).map((event) => ({ id: event.id, title: event.title, date: event.date, start_time: event.start_time })),
+    upcomingEvents: fixtures.events
+      .filter((event) => event.lifecycle_status === 'published' && event.status === 'Upcoming' && event.start_date)
+      .slice(0, 3)
+      .map((event) => ({
+        id: event.id, title: event.title, start_date: event.start_date,
+        end_date: event.end_date || event.start_date, start_time: event.start_time,
+        end_time: event.end_time, location: event.location, description: event.description,
+        timing: 'upcoming',
+      })),
   });
   if (lower === 'public/content') return baseEnvelope(publicContent);
   if (lower === 'public/media') return baseEnvelope({ channels: {} });
