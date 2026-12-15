@@ -2,8 +2,10 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
 import { useQueryClient } from '@tanstack/react-query';
 import axiosInstance, { setLeaderScopeHeader } from '../api/axiosInstance';
 import { broadcastSessionChange, subscribeToSessionChanges } from '../utils/sessionSync';
+import { createPreviewUser, getPreviewRole, PREVIEW_PERMISSIONS, setSavedPreviewRole } from '../preview/mockApi';
 
 const AuthContext = createContext(null);
+const PREVIEW_MODE = process.env.REACT_APP_PREVIEW_MODE === 'true';
 
 const normalizeUser = (user, forcePasswordChange = false) => ({
   ...user,
@@ -70,6 +72,17 @@ export const AuthProvider = ({ children }) => {
   useEffect(() => {
     let mounted = true;
     const revision = authRevision.current;
+
+    if (PREVIEW_MODE) {
+      const previewUser = normalizeUser(createPreviewUser(getPreviewRole()));
+      const previewScope = initialLeaderScope(previewUser);
+      setLeaderScopeHeader(previewScope);
+      setUser({ ...previewUser, activeLeaderScopeKey: previewScope });
+      setPermissions(PREVIEW_PERMISSIONS);
+      setActiveLeaderScopeKey(previewScope);
+      setLoading(false);
+      return () => { mounted = false; };
+    }
 
     const restoreSession = async () => {
       try {
@@ -172,9 +185,24 @@ export const AuthProvider = ({ children }) => {
     return permSet.has(`${module}:${action}`);
   };
 
+  const selectPreviewRole = async (roleName) => {
+    if (!PREVIEW_MODE) return false;
+    const selectedRole = setSavedPreviewRole(roleName);
+    const previewUser = normalizeUser(createPreviewUser(selectedRole));
+    const previewScope = initialLeaderScope(previewUser);
+    await queryClient.cancelQueries();
+    queryClient.clear();
+    setLeaderScopeHeader(previewScope);
+    setUser({ ...previewUser, activeLeaderScopeKey: previewScope });
+    setPermissions(PREVIEW_PERMISSIONS);
+    setActiveLeaderScopeKey(previewScope);
+    setLoading(false);
+    return true;
+  };
+
   return (
     <AuthContext.Provider
-      value={{ user, permissions, loading, login, logout, hasPermission, hasLeaderPermission, activeLeaderScopeKey, selectLeaderScope, clearForcePasswordChange }}
+      value={{ user, permissions, loading, login, logout, hasPermission, hasLeaderPermission, activeLeaderScopeKey, selectLeaderScope, selectPreviewRole, clearForcePasswordChange }}
     >
       {children}
     </AuthContext.Provider>

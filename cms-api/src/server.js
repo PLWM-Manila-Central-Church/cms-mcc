@@ -6,10 +6,11 @@ const logger = require("./helpers/logger");
 const { startScheduler, stopScheduler } = require("./modules/outreach/scheduler");
 const { startArchiveRetention, stopArchiveRetention } = require("./modules/archives/retentionScheduler");
 const { startInventoryDueNotices, stopInventoryDueNotices } = require("./services/inventoryDueNotices.service");
+const { assertRuntimeConfig } = require("./config/runtimeConfig");
 const { execSync } = require("child_process");
 
-const PORT = process.env.PORT || 5000;
-const MIGRATE_ON_START = process.env.MIGRATE_ON_START !== "false";
+const PORT = Number(process.env.PORT || 5000);
+const MIGRATE_ON_START = process.env.MIGRATE_ON_START === "true";
 const SHUTDOWN_TIMEOUT_MS = 30_000;
 
 // ── Fail fast on weak/missing auth secrets ─────────────────────
@@ -30,8 +31,16 @@ const assertSecretStrength = (name) => {
 (async () => {
   try {
     if (process.env.NODE_ENV === "production") {
+      try {
+        assertRuntimeConfig(process.env, { production: true });
+      } catch (configError) {
+        logger.error({ fields: configError.issues || [] }, "Production configuration validation failed");
+        process.exit(1);
+        return;
+      }
       assertSecretStrength("JWT_SECRET");
       assertSecretStrength("REFRESH_TOKEN_SECRET");
+      logger.info("Production configuration validation passed");
     } else if (!process.env.JWT_SECRET || !process.env.REFRESH_TOKEN_SECRET) {
       logger.warn("JWT_SECRET / REFRESH_TOKEN_SECRET not set — auth endpoints will fail");
     }
@@ -71,15 +80,17 @@ const assertSecretStrength = (name) => {
       shuttingDown = true;
       logger.info(`Received ${signal} — shutting down gracefully`);
 
-      server.close(() => logger.info("HTTP server closed"));
+      const closeServer = new Promise((resolve) => server.close(() => {
+        logger.info("HTTP server closed");
+        resolve();
+      }));
 
       setTimeout(() => {
         logger.error("Shutdown timeout — forcing exit");
         process.exit(1);
       }, SHUTDOWN_TIMEOUT_MS).unref();
 
-      stopArchiveRetention();
-      Promise.all([stopScheduler(), stopInventoryDueNotices()]).then(() => sequelize.close())
+      Promise.all([stopArchiveRetention(), stopScheduler(), stopInventoryDueNotices(), closeServer]).then(() => sequelize.close())
         .then(() => {
           logger.info("Database pool closed");
           process.exit(0);

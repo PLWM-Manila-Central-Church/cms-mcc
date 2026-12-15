@@ -1,0 +1,36 @@
+.mcc-preview-banner {
+  position: sticky;
+  top: 0;
+  z-index: 2000;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 8px 16px;
+  color: #fff;
+  background: #78350f;
+  border-bottom: 1px solid #fbbf24;
+  font-size: 13px;
+}
+
+.mcc-preview-banner strong { color: #fde68a; }
+.mcc-preview-description { flex: 1 1 260px; color: #fffbeb; }
+.mcc-preview-role { display: inline-flex; align-items: center; gap: 6px; }
+.mcc-preview-role select,
+.mcc-preview-banner button {
+  min-height: 32px;
+  padding: 4px 8px;
+  color: #1f2937;
+  background: #fff;
+  border: 1px solid #d6d3d1;
+  border-radius: 6px;
+  font: inherit;
+}
+.mcc-preview-banner button { cursor: pointer; }
+.mcc-preview-banner button:focus-visible,
+.mcc-preview-role select:focus-visible { outline: 3px solid #fbbf24; outline-offset: 2px; }
+
+@media (max-width: 640px) {
+  .mcc-preview-banner { gap: 8px; padding: 8px 10px; }
+  .mcc-preview-description { flex-basis: 100%; }
+}

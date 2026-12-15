@@ -2,7 +2,7 @@ name: CI
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, User/deployment-hardening]
   push:
     branches: [main]
 
@@ -23,14 +23,16 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
-      - name: Set up Node.js 20
+      - name: Set up Node.js 24
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
           cache: npm
           cache-dependency-path: cms-api/package-lock.json
       - name: Install API dependencies
         run: npm ci
+      - name: Check API dependency advisories
+        run: npm audit --audit-level=high
       - name: Run API tests
         run: npm test
 
@@ -70,16 +72,40 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
-      - name: Set up Node.js 20
+      - name: Set up Node.js 24
         uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 24
           cache: npm
           cache-dependency-path: cms-api/package-lock.json
       - name: Install API dependencies
         run: npm ci
       - name: Apply all migrations to a fresh database
         run: npm run db:migrate
+      - name: Capture fresh schema metadata
+        run: node scripts/compare-database-schema.js --snapshot > "$RUNNER_TEMP/mcc-fresh-schema.json"
+      - name: Save fresh schema metadata
+        uses: actions/upload-artifact@v4
+        with:
+          name: mcc-fresh-schema
+          path: ${{ runner.temp }}/mcc-fresh-schema.json
+          retention-days: 7
+      - name: Verify job coordination on disposable MySQL
+        env:
+          MCC_JOB_INTEGRATION: "true"
+        run: ./node_modules/.bin/jest --runInBand --forceExit --testTimeout=60000 test/jobExecution.integration.test.js
+      - name: Restore a disposable database and exercise role workflows
+        env:
+          MYSQL_CONTAINER: ${{ job.services.mysql.id }}
+          DB_NAME: mcc_revisions_test
+          MCC_REVISIONS_INTEGRATION: "true"
+        run: |
+          set -euo pipefail
+          docker exec "$MYSQL_CONTAINER" sh -ec 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot -e "CREATE DATABASE mcc_revisions_test; GRANT ALL ON mcc_revisions_test.* TO mcc_test@\"%\";"'
+          docker exec "$MYSQL_CONTAINER" sh -ec 'MYSQL_PWD="$MYSQL_PASSWORD" mysqldump -u"$MYSQL_USER" --single-transaction --no-tablespaces --set-gtid-purged=OFF plwm_mcc' |
+            docker exec -i "$MYSQL_CONTAINER" sh -ec 'MYSQL_PWD="$MYSQL_PASSWORD" mysql -u"$MYSQL_USER" mcc_revisions_test'
+          npm run db:migrate
+          ./node_modules/.bin/jest --runInBand --forceExit --testTimeout=60000 test/system-revisions.integration.test.js
       - name: Run QR attendance persistence integration tests
         env:
           QR_ATTENDANCE_INTEGRATION_DB: "true"
@@ -166,6 +192,8 @@ jobs:
           cache-dependency-path: cms-frontend/package-lock.json
       - name: Install frontend dependencies
         run: npm ci
+      - name: Check frontend dependency advisories
+        run: npm audit --audit-level=high
       - name: Run frontend tests
         run: npm test
       - name: Build frontend

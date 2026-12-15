@@ -10,7 +10,8 @@ const validateQuery = require("../middlewares/validateQuery");
 const { profileUpload, requireDurableUploadStorage } = require("../middlewares/upload-s3");
 const { createMemberSchema, updateMemberSchema, getMembersQuerySchema, linkMemberAccountSchema } = require("../validators/members.validator");
 const multer = require("multer");
-const csvUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 } });
+const { getUploadLimitBytes } = require("../config/uploadLimits");
+const csvUpload = multer({ storage: multer.memoryStorage(), limits: { fileSize: getUploadLimitBytes(5) } });
 
 
 router.get("/scope/search", auth, authorize("scope_assignments", "manage"), validateQuery(getMembersQuerySchema), ctrl.searchAssignableForScope);

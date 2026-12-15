@@ -57,6 +57,8 @@ describe('ArchivesPage archive lifecycle controls', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Restore' }));
     await waitFor(() => expect(state.patch).toHaveBeenCalledWith('/archives/90/restore'));
+    expect(screen.getByRole('button', { name: 'Active' })).toHaveAttribute('aria-pressed', 'true');
+    await waitFor(() => expect(state.get).toHaveBeenCalledWith('/archives?page=1&limit=15'));
     expect(await screen.findByText('Retained archive record')).toBeInTheDocument();
     expect(screen.getByText('1 active document records')).toBeInTheDocument();
   });

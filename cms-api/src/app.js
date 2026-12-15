@@ -82,7 +82,8 @@ app.get("/metrics", (req, res, next) => {
   const token = process.env.METRICS_TOKEN;
   if (!token) {
     if (process.env.NODE_ENV === "production") {
-      logger.warn("METRICS_TOKEN not set — /metrics is exposed unauthenticated");
+      logger.error("METRICS_TOKEN is missing — refusing unauthenticated metrics access");
+      return res.status(503).json({ message: "Metrics are unavailable" });
     }
     return next();
   }
@@ -93,7 +94,7 @@ app.get("/metrics", (req, res, next) => {
 
 app.get("/health", async (_req, res) => {
   try {
-    await sequelizeHealth.authenticate();
+    await authenticateWithTimeout();
     res.status(200).json({
       status: "ok",
       service: "plwm-mcc-api",
@@ -107,6 +108,31 @@ app.get("/health", async (_req, res) => {
       uptime: process.uptime(),
       db: "disconnected",
     });
+  }
+});
+
+const authenticateWithTimeout = async () => {
+  let timeout;
+  try {
+    await Promise.race([
+      sequelizeHealth.authenticate(),
+      new Promise((_, reject) => { timeout = setTimeout(() => reject(new Error("Database readiness check timed out")), 3000); }),
+    ]);
+  } finally {
+    clearTimeout(timeout);
+  }
+};
+
+app.get("/health/live", (_req, res) => {
+  res.status(200).json({ status: "ok", service: "plwm-mcc-api" });
+});
+
+app.get("/health/ready", async (_req, res) => {
+  try {
+    await authenticateWithTimeout();
+    res.status(200).json({ status: "ok", service: "plwm-mcc-api", db: "connected" });
+  } catch {
+    res.status(503).json({ status: "error", service: "plwm-mcc-api", db: "disconnected" });
   }
 });
 

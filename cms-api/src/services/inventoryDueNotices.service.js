@@ -6,6 +6,7 @@ const { InventoryBorrowing, InventoryRequest } = require("../models");
 const logger = require("../helpers/logger");
 const dateOnlyInTimezone = require("../helpers/dateOnlyInTimezone");
 const { notifyActivity } = require("./notifications.service");
+const { runTrackedJob } = require("./jobExecution.service");
 
 let timer;
 let pending;
@@ -37,10 +38,10 @@ async function sendDueNotices(now = new Date()) {
 }
 
 function startInventoryDueNotices() {
-  if (process.env.NODE_ENV === "test" || timer) return;
+  if (process.env.NODE_ENV === "test" || process.env.INVENTORY_DUE_NOTICES_ENABLED !== "true" || timer) return;
   const tick = () => {
     if (pending) return;
-    pending = sendDueNotices().catch(error => logger.warn({ code: error?.original?.code || error?.name }, "Inventory due notices will retry."))
+    pending = runTrackedJob("inventory_due_notices", sendDueNotices).catch(error => logger.warn({ code: error?.original?.code || error?.name }, "Inventory due notices will retry."))
       .finally(() => { pending = null; });
   };
   tick();

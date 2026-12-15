@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import axios from 'axios';
+import axiosInstance from '../../api/axiosInstance';
 import MonoIcon from '../../components/common/MonoIcon';
 
 const LOGO   = process.env.PUBLIC_URL + '/logo.jpg';
@@ -47,8 +47,8 @@ export default function ResetPasswordPage() {
     setLoading(true);
     setError('');
     try {
-      await axios.post(
-        `${process.env.REACT_APP_API_URL}/auth/reset-password`,
+      await axiosInstance.post(
+        '/auth/reset-password',
         { token, new_password: form.password }
       );
       setDone(true);

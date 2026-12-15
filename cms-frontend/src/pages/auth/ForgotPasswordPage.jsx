@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import axios from 'axios';
+import axiosInstance from '../../api/axiosInstance';
 import MonoIcon from '../../components/common/MonoIcon';
 
 const LOGO   = process.env.PUBLIC_URL + '/logo.jpg';
@@ -20,8 +20,8 @@ export default function ForgotPasswordPage() {
     setLoading(true);
     setError('');
     try {
-      await axios.post(
-        `${process.env.REACT_APP_API_URL}/auth/forgot-password`,
+      await axiosInstance.post(
+        '/auth/forgot-password',
         { email }
       );
       setSent(true);
