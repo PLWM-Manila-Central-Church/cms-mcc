@@ -43,9 +43,9 @@ The earlier preview-only build of `ed50b3437f0ec441023a99b0a62c85ad7bd92d04` ret
 ## TiDB backup evidence
 
 - The latest backup shown was `2026-12-13 18:00:30 UTC`, status Succeeded, expiring `2026-12-14 18:00:30 UTC`.
-- Backup settings showed a daily cycle at `00:00 UTC` with **30-day retention** and the next backup at `2026-12-15 00:00 UTC`.
-- The latest listed snapshot completed at `2026-12-13 18:00:30 UTC` and expires at `2026-12-14 18:00:30 UTC`, one day later. This conflicts with the 30-day setting and requires confirmation from the TiDB owner.
-- No restore rehearsal was observed. The listed backup proves completion, not recoverability.
+- On December 15 the fully loaded TiDB settings showed daily backups at 18:00 UTC with one day of retention. The temporary 30-day display appeared during loading. The successful December 14 snapshot expires December 15 at 18:00:45 UTC. Check remaining time before each release and rehearse recovery in isolation.
+- The settled retention field agrees with the listed expiry.
+- The December 15 snapshot rehearsal passed the bounded checks in BACKUP-AND-RESTORE.md.
 - The connection dialog was set to branch `main`. The branch inventory also listed `mcc-local-dev`, parented to `main`, with 0 MiB row storage. The SQL editor's database picker initially showed “No database used”; the follow-up queries qualified `church_cms` explicitly.
 - The migration ledger returned 134 distinct names. All 132 release-baseline migration files are present; the only ledger-only names are `20261001000001-align-inventory-request-schema.js` and `20261001000002-align-member-status-history-enum.js`. Their exact source files were not found in the candidate, dirty checkout, acceptance worktree, local Git refs, or any of the 13 visible GitHub branches.
 - Read-only `information_schema.ddl_jobs` history shows job 410 adding `idx_ir_requester_status` on `(requested_by, status)`; jobs 411/412 and 476/477 changing the status-history enums; job 478 changing `members.status`; job 486 adding `inventory_requests.event_id`; and job 487 adding its FK to `events(id)` with `ON DELETE SET NULL`. TiDB returned two subjob entries for job 487, representing the same FK operation.
@@ -67,6 +67,6 @@ The observed production baseline and its identifiers are captured in [RELEASE-HI
 
 ## Release gate
 
-**Blocked.** Do not run migrations or deploy the hardening branch until the runtime root account is replaced, separate protected migration credentials exist, backup retention is confirmed and restore rehearsed, and the approved candidate is reviewed. The exact Vercel preview passes its selected synthetic role checks; the dashboard-load trace showed no Render or `/api` calls, while feature-by-feature route tracing remains incomplete. Production remains on the current deployed versions.
+**Blocked.** Do not run migrations or deploy the hardening branch until the runtime root account is replaced, separate protected migration credentials exist, and the approved candidate is reviewed. The exact Vercel preview passes its selected synthetic role checks; the dashboard-load trace showed no Render or `/api` calls, while feature-by-feature route tracing remains incomplete. Production remains on the current deployed versions.
 
 PR [#39](https://github.com/PLWM-Manila-Central-Church/cms-mcc/pull/39) remains open as a draft from `User/deployment-hardening`. CI run [#164](https://github.com/PLWM-Manila-Central-Church/cms-mcc/actions/runs/49216147832) passed all three release checks on `dac380ad0bd0fd01c55f55567485caa981757dc6`. The same commit is Ready as a protected preview on the primary `cms-mcc` Vercel project and was checked with synthetic data. The deployment does not promote or deploy to production.

@@ -1,5 +1,6 @@
 "use strict";
 const logger = require("../../helpers/logger");
+const { runTrackedJob } = require("../../services/jobExecution.service");
 const { readiness } = require("./readiness");
 const { getConfiguration } = require("./configuration");
 const { evaluatePage, evaluateMembers } = require("./evaluation");
@@ -11,6 +12,7 @@ const { queueDueCampaigns, refreshCampaignStatus } = require("./campaigns.servic
 let cursor = 0;
 let running = null;
 let interval = null;
+let scheduled = null;
 const runCycle = async () => {
   if (running) return { busy: true };
   running = (async () => {
@@ -45,12 +47,17 @@ const afterSessionChange = (sessionId, transaction) => {
 };
 const startScheduler = () => {
   if (process.env.NODE_ENV === "test" || process.env.OUTREACH_SCHEDULER_ENABLED !== "true" || interval) return;
-  interval = setInterval(() => runCycle().catch(() => logger.warn("Outreach scheduler check failed; pending work remains in the database")), 60000);
+  interval = setInterval(() => {
+    if (!scheduled) scheduled = runTrackedJob("outreach", runCycle)
+      .catch(() => logger.warn("Outreach scheduler check failed; pending work remains in the database"))
+      .finally(() => { scheduled = null; });
+  }, 60000);
   interval.unref();
 };
 const stopScheduler = async () => {
   if (interval) clearInterval(interval);
   interval = null;
+  if (scheduled) await scheduled;
   if (running) await running.catch(() => {});
 };
 module.exports = { runCycle, refreshSession, afterSessionChange, startScheduler, stopScheduler };

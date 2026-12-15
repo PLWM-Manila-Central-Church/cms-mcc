@@ -21,12 +21,26 @@ describe("inventory requester/status index migration", () => {
 
   test("leaves the verified live TiDB index unchanged", async () => {
     const queryInterface = {
-      showIndex: jest.fn().mockResolvedValue([{ name: "idx_ir_requester_status" }]),
+      showIndex: jest.fn().mockResolvedValue([{
+        name: "idx_ir_requester_status", unique: false,
+        fields: [{ attribute: "requested_by" }, { attribute: "status" }],
+      }]),
       addIndex: jest.fn(),
     };
 
     await migration.up(queryInterface);
 
+    expect(queryInterface.addIndex).not.toHaveBeenCalled();
+  });
+
+  test("stops when an index with the same name has different columns", async () => {
+    const queryInterface = {
+      showIndex: jest.fn().mockResolvedValue([{
+        name: "idx_ir_requester_status", fields: [{ attribute: "status" }],
+      }]),
+      addIndex: jest.fn(),
+    };
+    await expect(migration.up(queryInterface)).rejects.toThrow(/unexpected definition/);
     expect(queryInterface.addIndex).not.toHaveBeenCalled();
   });
 

@@ -1,13 +1,8 @@
 # Backup and restore
 
-Read-only TiDB control-plane access is available for the PLWM-MCC Starter cluster. The backup page shows a successful backup, but the displayed snapshot expiry conflicts with the retention setting. Restore capability and duration remain unverified and must be rehearsed in isolation before a production schema change.
+On December 15 the fully loaded TiDB settings showed daily backups at 18:00 UTC with one day of retention. The temporary 30-day display appeared during loading. The successful December 14 snapshot expires December 15 at 18:00:45 UTC. Check remaining time before each release and rehearse recovery in isolation.
 
-## Current TiDB evidence (2026-12-14)
-
-- A backup completed successfully at `2026-12-13 18:00:30 UTC` and the listed snapshot expires at `2026-12-14 18:00:30 UTC`.
-- Backup settings show daily backups at `00:00 UTC` and `30 Day(s)` retention, with the next backup scheduled for `2026-12-15 00:00 UTC`.
-- The listed snapshot expires one day after creation despite the 30-day retention setting. Confirm the effective policy with the TiDB owner; do not assume the settings dialog proves the listed restore point will remain available for 30 days.
-- No restore rehearsal has been observed. The 24-hour RPO and four-hour RTO remain unverified targets.
+- The December 15 rehearsal restored the December 14 18:00:45 UTC snapshot to a separate Singapore Starter instance with a zero spending limit. TiDB reported Active. Running [restore-check.sql](./restore-check.sql) returned 108 tables, 134 distinct migration names, both historical entries, both expected inventory index parts and zero missing member links among up to 10,000 linked accounts. This did not test application cutover or complete financial consistency. The 24-hour RPO and four-hour RTO remain unverified targets.
 
 ## Evidence to record
 

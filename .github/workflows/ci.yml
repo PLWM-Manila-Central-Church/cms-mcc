@@ -82,6 +82,10 @@ jobs:
         run: npm ci
       - name: Apply all migrations to a fresh database
         run: npm run db:migrate
+      - name: Verify job coordination on disposable MySQL
+        env:
+          MCC_JOB_INTEGRATION: "true"
+        run: ./node_modules/.bin/jest --runInBand --forceExit --testTimeout=60000 test/jobExecution.integration.test.js
       - name: Restore a disposable database and exercise role workflows
         env:
           MYSQL_CONTAINER: ${{ job.services.mysql.id }}
