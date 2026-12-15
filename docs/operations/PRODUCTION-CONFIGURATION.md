@@ -49,7 +49,7 @@ The read-only environment inventory listed `REACT_APP_API_URL` for Production, P
 
 ## GitHub release controls
 
-Main branch protection is enabled and requires pull requests, an up-to-date branch, API tests, Fresh database migrations, and Frontend production build. It blocks force pushes and deletion; independent review is not required and administrator bypass remains available. The GitHub `Production` environment allows only the `main` branch. It has no required reviewers, secrets, or variables; repository Actions secrets were empty when inspected. The manual production-migration workflow in this branch cannot run until a protected, approved database credential path is configured. Do not transfer Render credentials into GitHub without an explicit credential-handling decision.
+Main branch protection is enabled and requires pull requests, an up-to-date branch, API tests, Fresh database migrations, and Frontend production build. It blocks force pushes and deletion; independent review is not required and administrator bypass remains available. The GitHub `Production` environment allows only the `main` branch. It has DB_SSL=true and no required reviewers or secrets; repository Actions secrets were empty when inspected. The manual production-migration workflow in this branch cannot run until a protected, approved database credential path is configured. Do not transfer Render credentials into GitHub without an explicit credential-handling decision.
 
 ## Validation
 
