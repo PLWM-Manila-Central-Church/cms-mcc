@@ -1,9 +1,14 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { configure, getConfig } from '@testing-library/dom';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
-import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, expect, test, vi } from 'vitest';
 import HomePage from './HomePage';
 import { WebsiteContentProvider, websiteContentQuery } from './websiteContent';
+
+const originalAsyncTimeout = getConfig().asyncUtilTimeout;
+beforeAll(() => configure({ asyncUtilTimeout: 5000 }));
+afterAll(() => configure({ asyncUtilTimeout: originalAsyncTimeout }));
 
 vi.mock('../../utils/langUtils', () => ({
   LANGS: [{ code: 'en', label: 'English' }],

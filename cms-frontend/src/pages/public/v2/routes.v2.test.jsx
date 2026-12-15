@@ -16,11 +16,7 @@ describe('/v2 route', () => {
     );
 
     expect(
-      await screen.findByRole(
-        'heading',
-        { level: 1, name: /^manila central church$/i },
-        { timeout: 5000 },
-      )
+      await screen.findByRole('heading', { level: 1, name: /^manila central church$/i })
     ).toBeInTheDocument();
   });
 });

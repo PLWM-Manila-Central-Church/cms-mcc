@@ -30,7 +30,7 @@ describe('V2 public routes', () => {
       </MemoryRouter>
     );
 
-    const headings = await screen.findAllByRole('heading', { level: 1 }, { timeout: 10000 });
+    const headings = await screen.findAllByRole('heading', { level: 1 });
     expect(headings).toHaveLength(1);
     expect(headings[0]).toHaveTextContent(title);
   });
