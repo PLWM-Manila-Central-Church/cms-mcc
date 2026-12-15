@@ -12,7 +12,7 @@ services:
     buildCommand: npm ci
     startCommand: npm start
     healthCheckPath: /health/ready
-    autoDeployTrigger: checksPass
+    autoDeployTrigger: off
     envVars:
       - key: NODE_ENV
         value: production
@@ -59,7 +59,7 @@ services:
       - key: OUTREACH_SCHEDULER_ENABLED
         value: "true"
       - key: ARCHIVE_RETENTION_ENABLED
-        value: "true"
+        value: "false"
       - key: INVENTORY_DUE_NOTICES_ENABLED
         value: "true"
       - key: SMS_DELIVERY_ENABLED

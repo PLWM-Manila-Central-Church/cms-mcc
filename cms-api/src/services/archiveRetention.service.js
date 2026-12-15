@@ -31,7 +31,7 @@ const cutoffFor = (now) => new Date(new Date(now).getTime() - retention.RETENTIO
 
 exports.isAutoPurgeEnabled = async () => {
   const setting = await SystemSetting.findOne({ where: { key: "archive_auto_purge" } });
-  return !setting || String(setting.value) !== "0";
+  return String(setting?.value) === "1";
 };
 
 exports.setDocumentHold = async (id, { hold, reason }, userId) => {

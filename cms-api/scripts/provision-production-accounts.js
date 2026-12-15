@@ -1,0 +1,123 @@
+"use strict";
+
+// Run manually in an interactive terminal. Credentials stay in memory and
+// are sent only to TiDB, Render and GitHub. No deployment is triggered.
+const mysql = require("mysql2/promise");
+const crypto = require("node:crypto");
+const readline = require("node:readline");
+const { spawnSync } = require("node:child_process");
+
+function prompt(label) {
+  if (!process.stdin.isTTY || !process.stderr.isTTY) throw new Error("Interactive terminal required");
+  process.stderr.write(label + ": ");
+  readline.emitKeypressEvents(process.stdin);
+  process.stdin.setRawMode(true);
+  process.stdin.resume();
+  return new Promise((resolve, reject) => {
+    let value = "";
+    const onKey = (str, key) => {
+      if (key?.name === "return" || key?.name === "enter" || (key?.ctrl && key.name === "c")) {
+        process.stdin.off("keypress", onKey);
+        process.stdin.setRawMode(false);
+        process.stdin.pause();
+        process.stderr.write("\n");
+        if (key?.ctrl) reject(new Error("Canceled"));
+        else resolve(value);
+      } else if (key?.name === "backspace") value = value.slice(0, -1);
+      else if (str && !key?.ctrl && !key?.meta) value += str;
+    };
+    process.stdin.on("keypress", onKey);
+  });
+}
+
+function githubSecret(name, value) {
+  const result = spawnSync("gh", ["secret", "set", name, "--repo",
+    "PLWM-Manila-Central-Church/cms-mcc", "--env", "Production"],
+    { input: value, encoding: "utf8", windowsHide: true });
+  if (result.status !== 0) throw new Error("GitHub secret update failed: " + name);
+}
+
+async function main() {
+  const renderToken = await prompt("Render API token with MCC service environment access");
+  const serviceUrl = "https://api.render.com/v1/services/srv-d7pcm7navr4c73emr9sg";
+  const readVariable = async key => {
+    const response = await fetch(serviceUrl + "/env-vars/" + key, {
+      headers: { Authorization: "Bearer " + renderToken },
+    });
+    if (!response.ok) throw new Error("Cannot read Render variable " + key);
+    const data = await response.json();
+    const value = data.value ?? data.envVar?.value;
+    if (typeof value !== "string" || !value) throw new Error("Missing Render variable " + key);
+    return value;
+  };
+  const [host, portValue, user, password, database, ssl] = await Promise.all(
+    ["DB_HOST", "DB_PORT", "DB_USER", "DB_PASSWORD", "DB_NAME", "DB_SSL"].map(readVariable));
+  if (!/^[a-z0-9.-]+\.tidbcloud\.com$/i.test(host)) throw new Error("Expected TiDB Cloud hostname");
+  if (database !== "church_cms" || ssl !== "true" || !/(^|\.)root$/i.test(user))
+    throw new Error("Expected the existing MCC TLS administrator connection");
+  const port = Number(portValue);
+  const prefix = user.includes(".") ? user.slice(0, user.lastIndexOf(".") + 1) : "";
+  if (prefix && !/^[a-z0-9]+\.$/i.test(prefix)) throw new Error("Invalid account prefix");
+  const confirmation = await prompt("Type PROVISION to create users and stage credentials");
+  if (confirmation !== "PROVISION") throw new Error("Canceled");
+  const headers = { Authorization: "Bearer " + renderToken, "Content-Type": "application/json" };
+  const service = await fetch(serviceUrl, { headers });
+  if (!service.ok || (await service.json()).name !== "plwm-mcc-api")
+    throw new Error("Unexpected Render service");
+  const pauseDeploys = await fetch(serviceUrl, {
+    method: "PATCH", headers, body: JSON.stringify({ autoDeployTrigger: "off" }),
+  });
+  if (!pauseDeploys.ok) throw new Error("Could not pause Render automatic deploys");
+  const verification = await fetch(serviceUrl, { headers });
+  if (!verification.ok || (await verification.json()).autoDeployTrigger !== "off")
+    throw new Error("Could not verify Render deployment control");
+  const config = { host, port, user, password, database: "church_cms",
+    ssl: { rejectUnauthorized: true, verifyIdentity: true, minVersion: "TLSv1.2" }, connectTimeout: 15000 };
+  const connection = await mysql.createConnection(config);
+  const runtime = prefix + "mcc_runtime", migration = prefix + "mcc_migrate";
+  const runtimePassword = crypto.randomBytes(36).toString("base64url");
+  const migrationPassword = crypto.randomBytes(36).toString("base64url");
+  try {
+    const [[identity]] = await connection.query("SELECT DATABASE() AS db, CURRENT_USER() AS account");
+    if (identity.db !== "church_cms" || !String(identity.account).split("@")[0].endsWith("root"))
+      throw new Error("Expected the church_cms administrator connection");
+    for (const [name, secret, privileges] of [
+      [runtime, runtimePassword, "SELECT, INSERT, UPDATE, DELETE"],
+      [migration, migrationPassword, "SELECT, INSERT, UPDATE, DELETE, CREATE, ALTER, INDEX, REFERENCES, DROP"],
+    ]) {
+      const account = mysql.escape(name) + "@'%'";
+      await connection.query("CREATE USER " + account + " IDENTIFIED BY " + mysql.escape(secret));
+      await connection.query("GRANT " + privileges + " ON `church_cms`.* TO " + account);
+      const check = await mysql.createConnection({ ...config, user: name, password: secret });
+      try {
+        const [[row]] = await check.query("SELECT DATABASE() AS db, CURRENT_USER() AS account");
+        if (row.db !== "church_cms" || !String(row.account).startsWith(name + "@"))
+          throw new Error("Restricted account verification failed");
+        const [rows] = await check.query("SHOW GRANTS FOR CURRENT_USER()");
+        const grants = rows.map(item => String(Object.values(item)[0]));
+        if (!grants.some(grant => grant.includes("`church_cms`.*"))
+          || grants.some(grant => /WITH GRANT OPTION/i.test(grant)
+            || (/ON \*\.\*/i.test(grant) && !/^GRANT USAGE ON \*\.\*/i.test(grant)))) {
+          throw new Error("Unexpected account privileges");
+        }
+      } finally { await check.end(); }
+    }
+    for (const [key, value] of Object.entries({
+      DB_HOST: host, DB_PORT: String(port), DB_NAME: "church_cms",
+      MIGRATION_DB_USER: migration, MIGRATION_DB_PASSWORD: migrationPassword,
+    })) githubSecret(key, value);
+    for (const [key, value] of Object.entries({ DB_USER: runtime, DB_PASSWORD: runtimePassword })) {
+      const response = await fetch("https://api.render.com/v1/services/srv-d7pcm7navr4c73emr9sg/env-vars/" + key, {
+        method: "PUT", headers: { Authorization: "Bearer " + renderToken, "Content-Type": "application/json" },
+        body: JSON.stringify({ value }),
+      });
+      if (!response.ok) throw new Error("Render update failed: " + key);
+    }
+    console.log("Accounts verified and credentials staged. No deployment was triggered.");
+  } finally { await connection.end(); }
+}
+
+main().catch(() => {
+  console.error("Provisioning stopped. Check account existence and staged secret names before retrying. Use an administrator session to recover any partially created accounts.");
+  process.exitCode = 1;
+});

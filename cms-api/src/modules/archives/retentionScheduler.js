@@ -1,12 +1,19 @@
 "use strict";
 
 const retention = require("../../services/archiveRetention.service");
+const { runTrackedJob } = require("../../services/jobExecution.service");
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 let timer = null;
 let firstRun = null;
 
 let pending = null;
+let scheduled = null;
+const tick = () => {
+  if (!scheduled) scheduled = runTrackedJob("archive_retention", run)
+    .catch(error => console.error("[archive-retention] execution failed", error.name))
+    .finally(() => { scheduled = null; });
+};
 const run = () => {
   if (!pending) pending = execute().finally(() => { pending = null; });
   return pending;
@@ -28,8 +35,8 @@ const execute = async () => {
 
 exports.startArchiveRetention = () => {
   if (process.env.NODE_ENV === "test" || process.env.ARCHIVE_RETENTION_ENABLED !== "true" || timer) return;
-  firstRun = setTimeout(() => { run(); }, 60 * 1000);
-  timer = setInterval(() => { run(); }, DAY_MS);
+  firstRun = setTimeout(tick, 60 * 1000);
+  timer = setInterval(tick, DAY_MS);
   timer.unref?.();
   firstRun.unref?.();
 };
@@ -39,7 +46,7 @@ exports.stopArchiveRetention = () => {
   if (firstRun) clearTimeout(firstRun);
   timer = null;
   firstRun = null;
-  return pending;
+  return scheduled || pending;
 };
 
 exports.runArchiveRetentionNow = run;
