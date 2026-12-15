@@ -31,7 +31,9 @@ describe('synthetic preview isolation', () => {
     expect(session.data.data.user.email).toContain('@example.test');
     const response = await window.fetch('/api/public/stats');
     const stats = await response.json();
-    expect(stats.data.upcomingEvents[0].title).toBe('Sunday Worship Service');
+    expect(stats.data.upcomingEvents[0]).toMatchObject({
+      title: 'Sunday Worship Service', start_date: '2026-12-20', timing: 'upcoming',
+    });
   });
 
   it('returns the complete synthetic dashboard shape used by role workspaces', async () => {
