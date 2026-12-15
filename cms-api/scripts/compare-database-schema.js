@@ -66,6 +66,19 @@ function compare(actual, reference) {
 }
 
 async function main() {
+  if (process.argv[2] === "--files") {
+    const actual = JSON.parse(fs.readFileSync(process.argv[3], "utf8"));
+    const reference = JSON.parse(fs.readFileSync(process.argv[4], "utf8"));
+    const result = compare(actual, reference);
+    process.stdout.write(JSON.stringify(result, null, 2) + "\n");
+    if (Object.values(result).some(x => x.onlyActual.length || x.onlyReference.length)) process.exitCode = 2;
+    return;
+  }
+  if (process.argv.includes("--snapshot")) {
+    const actual = await snapshot(options("DB_"));
+    process.stdout.write(JSON.stringify(actual) + "\n");
+    return;
+  }
   const actualConfig = options("DB_"), referenceConfig = options("REFERENCE_DB_");
   const actual = await snapshot(actualConfig);
   const reference = await snapshot(referenceConfig);
@@ -78,4 +91,4 @@ if (require.main === module) main().catch(() => {
   process.stderr.write("Schema comparison failed. Check secure connection settings and metadata access.\n");
   process.exitCode = 1;
 });
-module.exports = { compare };
+module.exports = { compare, snapshot, options };

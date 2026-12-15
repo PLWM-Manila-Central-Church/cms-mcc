@@ -82,6 +82,14 @@ jobs:
         run: npm ci
       - name: Apply all migrations to a fresh database
         run: npm run db:migrate
+      - name: Capture fresh schema metadata
+        run: node scripts/compare-database-schema.js --snapshot > "$RUNNER_TEMP/mcc-fresh-schema.json"
+      - name: Save fresh schema metadata
+        uses: actions/upload-artifact@v4
+        with:
+          name: mcc-fresh-schema
+          path: ${{ runner.temp }}/mcc-fresh-schema.json
+          retention-days: 7
       - name: Verify job coordination on disposable MySQL
         env:
           MCC_JOB_INTEGRATION: "true"

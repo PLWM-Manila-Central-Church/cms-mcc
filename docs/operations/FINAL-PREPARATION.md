@@ -23,7 +23,11 @@ Both require HOST, NAME, USER and PASSWORD. Remote connections require
 SSL=true and may use CA_PATH. Use a fresh migrated database as the reference.
 Exit 0 means identical metadata, 2 means differences, and 1 means a connection
 or configuration error. Review engine and collation differences separately.
-The full comparison is pending secure access to both databases.
+CI also saves the fresh MySQL metadata as `mcc-fresh-schema`. The provisioning
+utility captures the production metadata locally before creating users. Compare
+the two files with `node scripts/compare-database-schema.js --files <actual>
+<reference>`. Review all differences before release. No row data is included.
+The full comparison is pending secure access.
 
 ## Archive safety
 
