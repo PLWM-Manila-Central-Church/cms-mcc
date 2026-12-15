@@ -43,7 +43,8 @@ export default defineConfig(({ mode }) => {
       globals: true,
       environment: 'jsdom',
       setupFiles: ['./src/setupTests.js'],
-      testTimeout: 15000,
+      // Multi-step portal and form tests can exceed 15s under parallel jsdom load.
+      testTimeout: 30000,
     },
   };
 });
