@@ -11,7 +11,7 @@ async function main() {
     throw new Error("Protected production workflow required");
   const env = withMigrationDatabaseCredentials(process.env);
   const opts = getDatabaseOptions();
-  const deadline = Date.now() + 10 * 60 * 1000;
+  const deadline = Date.now() + 30 * 60 * 1000;
   let reported = false;
   while (true) {
     let connection;
@@ -29,7 +29,7 @@ async function main() {
       const ip = String(error.message).match(/Host '((?:\d{1,3}\.){3}\d{1,3})' is not allowed to connect/);
       if (!ip || Date.now() >= deadline) throw new Error("Migration connection unavailable");
       if (!reported) {
-        console.log("::notice title=TiDB firewall::Temporarily allow runner IP " + ip[1] + "/32");
+        console.log("::warning file=cms-api/scripts/check-migration-connection.js,line=1,title=TiDB firewall::Temporarily allow runner IP " + ip[1] + "/32");
         reported = true;
       }
       await new Promise(resolve => setTimeout(resolve, 15000));
